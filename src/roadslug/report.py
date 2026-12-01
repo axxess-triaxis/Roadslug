@@ -144,13 +144,14 @@ def to_markdown(report: GapReport) -> str:
     return "\n".join(out)
 
 
-def _slug(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+def _safe(text: str) -> str:
+    """Filesystem-safe name that keeps `_`, `-` and `.` so distinct inputs stay distinct."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-")
 
 
 def write_reports(report: GapReport, out_dir: Path, role_stem: str) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    base = out_dir / f"{_slug(report.user)}--{_slug(role_stem)}"
+    base = out_dir / f"{_safe(report.user.lower())}--{_safe(role_stem)}"
     md, js = base.with_suffix(".md"), base.with_suffix(".json")
     md.write_text(to_markdown(report), encoding="utf-8", newline="\n")
     js.write_text(to_json(report), encoding="utf-8", newline="\n")

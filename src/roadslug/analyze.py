@@ -19,7 +19,6 @@ from roadslug.projects import projects_for
 from roadslug.roles import Requirement, Role
 
 CREDIT: dict[Status, float] = {"has": 1.0, "inferred": 0.5, "missing": 0.0}
-MAX_EVIDENCE_PER_REQUIREMENT = 10
 FORMULA = (
     "coverage = 100 * sum(weight * credit) / sum(weight), over every requirement; "
     "credit is has = 1.0, inferred = 0.5, missing = 0.0. "
@@ -71,7 +70,7 @@ def evaluate(
         status=best,
         credit=CREDIT[best],
         matched_skills=matched,
-        evidence=evidence[:MAX_EVIDENCE_PER_REQUIREMENT],
+        evidence=evidence,
         evidence_total=len(evidence),
         projects=[] if best == "has" else projects_for(req.skills),
     )

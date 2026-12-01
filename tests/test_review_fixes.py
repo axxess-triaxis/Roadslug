@@ -2,15 +2,25 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
 from pathlib import Path
 
 import httpx
 import pytest
 
-from roadslug.detect import parse_manifest
-from roadslug.github import FixtureTransport, GitHubClient, GitHubError, HttpTransport
-from roadslug.models import RepoSnapshot
-from roadslug.roles import RoleError, load_role
+from roadslug.analyze import build_report, evaluate
+from roadslug.detect import detect, parse_manifest
+from roadslug.github import (
+    FixtureTransport,
+    GitHubClient,
+    GitHubError,
+    HttpTransport,
+    RateLimitError,
+    Response,
+)
+from roadslug.models import Evidence, RepoFile, RepoSnapshot
+from roadslug.roles import Requirement, Role, RoleError, load_role
 from roadslug.scan import scan_user
 
 
@@ -83,3 +93,156 @@ def test_network_errors_become_github_errors() -> None:
     transport = HttpTransport(transport=httpx.MockTransport(boom))
     with pytest.raises(GitHubError, match="connection refused"):
         transport.get("/users/x/repos", {})
+
+
+# --- second review round --------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[tool]\nx = 1\n",
+        "tool = 1\n",
+        '[project]\ndependencies = [{name = "x"}]\n',
+        '[project.optional-dependencies]\ndocs = [1, "mkdocs"]\n',
+        "[project]\ndependencies = 5\n",
+    ],
+)
+def test_odd_pyproject_never_raises(text: str) -> None:
+    snap = RepoSnapshot(
+        owner="u",
+        name="r",
+        html_url="https://github.com/u/r",
+        commit="a" * 40,
+        files=[RepoFile(path="pyproject.toml", size=10)],
+        manifests={"pyproject.toml": text},
+    )
+    detect(snap)  # must not raise
+
+
+def test_pyproject_line_ignores_quoted_description_and_keywords() -> None:
+    text = (
+        "[project]\n"
+        'name = "svc"\n'
+        'description = "fastapi service"\n'
+        'keywords = ["fastapi"]\n'
+        'dependencies = ["fastapi>=0.110"]\n'
+    )
+    lines = {d.name: d.line for d in parse_manifest("pyproject.toml", text)}
+    assert lines == {"fastapi": 5}
+
+
+def test_line_anchor_ignores_description_in_json_and_cargo() -> None:
+    text = '{"description": "uses react", "dependencies": {"react": "18"}}'
+    (dep,) = parse_manifest("package.json", text)
+    assert dep.line == 1
+    cargo = '[package]\nname = "x"\ndescription = "axum app"\n[dependencies]\naxum = "0.7"\n'
+    assert {d.name: d.line for d in parse_manifest("Cargo.toml", cargo)} == {"axum": 5}
+
+
+def test_paths_with_hash_and_question_mark_are_encoded() -> None:
+    snap = RepoSnapshot(owner="u", name="r", html_url="https://github.com/u/r", commit="a" * 40)
+    assert snap.blob_url("src/demo#1?.py").endswith("/src/demo%231%3F.py")
+
+
+def test_json_report_keeps_every_evidence_item() -> None:
+    by_skill = {
+        "python": [
+            Evidence(
+                skill="python",
+                repo=f"r{i}",
+                kind="file",
+                url=f"https://github.com/u/r{i}/blob/x/a.py",
+                detail="a.py",
+            )
+            for i in range(12)
+        ]
+    }
+    r = evaluate(Requirement(skill="python"), "required", by_skill)
+    assert r.evidence_total == 12
+    assert len(r.evidence) == 12
+
+
+def test_duplicate_yaml_keys_are_rejected(tmp_path: Path) -> None:
+    p = tmp_path / "role.yml"
+    p.write_text(
+        "name: X\nrequired:\n  - skill: python\nrequired:\n  - skill: go\n", encoding="utf-8"
+    )
+    with pytest.raises(RoleError, match="duplicate key"):
+        load_role(p)
+
+
+@pytest.mark.parametrize("weight", [".inf", ".nan"])
+def test_non_finite_weight_is_rejected(tmp_path: Path, weight: str) -> None:
+    p = tmp_path / "role.yml"
+    p.write_text(f"name: X\nrequired:\n  - skill: python\n    weight: {weight}\n", "utf-8")
+    with pytest.raises(RoleError):
+        load_role(p)
+
+
+def test_size_zero_repo_with_content_is_still_scanned(fixture_dev: Path) -> None:
+    (page1,) = fixture_dev.glob("users_fixture_dev_repos_page_1_*.json")
+    data = json.loads(page1.read_text("utf-8"))
+    for repo in data["body"]:
+        if repo["name"] == "api-service":
+            repo["size"] = 0  # GitHub recomputes size hourly; a fresh push can report 0
+    page1.write_text(json.dumps(data), "utf-8")
+    result = scan_user(GitHubClient(FixtureTransport(fixture_dev)), "fixture-dev")
+    assert "api-service" in [s.name for s in result.snapshots]
+    skipped = {s.name: s.skipped for s in result.summaries if s.skipped}
+    assert skipped["empty-repo"] == "empty repository"
+
+
+def _rate_limited_scan(fixture_dev: Path, glob: str) -> None:
+    (victim,) = fixture_dev.glob(glob)
+    data = json.loads(victim.read_text("utf-8"))
+    data.update(
+        status=403,
+        headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": "99999999999"},
+        body={"message": "API rate limit exceeded"},
+    )
+    victim.write_text(json.dumps(data), "utf-8")
+    client = GitHubClient(FixtureTransport(fixture_dev), max_wait_seconds=1)
+    scan_user(client, "fixture-dev")
+
+
+def test_rate_limit_during_repo_scan_stops_the_run(fixture_dev: Path) -> None:
+    with pytest.raises(RateLimitError):
+        _rate_limited_scan(fixture_dev, "repos_fixture_dev_web_app_languages__*.json")
+
+
+def test_rate_limit_during_manifest_read_stops_the_run(fixture_dev: Path) -> None:
+    with pytest.raises(RateLimitError):
+        _rate_limited_scan(fixture_dev, "repos_fixture_dev_web_app_contents_*.json")
+
+
+def test_no_wait_after_the_last_retry() -> None:
+    slept: list[float] = []
+    limited = Response(429, {"retry-after": "5"}, {})
+
+    class Always:
+        def get(self, path: str, params: Mapping[str, str]) -> Response:
+            return limited
+
+    client = GitHubClient(Always(), sleep=slept.append, max_retries=2)
+    with pytest.raises(RateLimitError):
+        client.languages("o", "r")
+    assert slept == [5.0, 5.0]  # 3 attempts, 2 waits in between
+
+
+def test_distinct_role_files_get_distinct_report_names(tmp_path: Path) -> None:
+    from roadslug.report import write_reports
+
+    report = build_report(
+        user="u",
+        role=Role(name="R", required=[Requirement(skill="python")]),
+        role_file="r.yml",
+        snapshots=[],
+        summaries=[],
+        notes=[],
+        generated_at="t",
+        source="s",
+    )
+    a, _ = write_reports(report, tmp_path, "backend_engineer")
+    b, _ = write_reports(report, tmp_path, "backend-engineer")
+    assert a != b

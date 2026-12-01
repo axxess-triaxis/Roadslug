@@ -34,6 +34,10 @@ class RateLimitError(GitHubError):
 class NotFoundError(GitHubError):
     """Raised on 404 (and 409 'Git Repository is empty')."""
 
+    def __init__(self, message: str, status: int = 404) -> None:
+        super().__init__(message)
+        self.status = status
+
 
 @dataclass(frozen=True)
 class Response:
@@ -153,14 +157,16 @@ class GitHubClient:
 
     def _get(self, path: str, params: Mapping[str, str] | None = None) -> Response:
         params = dict(params or {})
-        for _attempt in range(self.max_retries + 1):
+        for attempt in range(self.max_retries + 1):
             resp = self.transport.get(path, params)
             self.requests_made += 1
             if resp.status in (403, 429) and self._is_rate_limited(resp):
+                if attempt == self.max_retries:
+                    break  # no request follows, so do not wait
                 self._wait_for_reset(resp)
                 continue
             if resp.status in (404, 409):
-                raise NotFoundError(f"{resp.status} for {path}")
+                raise NotFoundError(f"{resp.status} for {path}", status=resp.status)
             if resp.status >= 400:
                 raise GitHubError(f"GitHub API {resp.status} for {path}: {_message(resp.body)}")
             return resp

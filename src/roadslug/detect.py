@@ -74,39 +74,88 @@ def _norm(name: str) -> str:
 _PEP508_NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 
 
-def _pep508(spec: str) -> str | None:
+def _pep508(spec: object) -> str | None:
+    if not isinstance(spec, str):
+        return None
     m = _PEP508_NAME.match(spec)
     return m.group(1) if m else None
 
 
-def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
-    """Line number of `needle`, preferring the line that *declares* it.
+_TOML_TABLE = re.compile(r"^\s*\[\[?\s*([^\]]+?)\s*\]\]?\s*$")
+_TOML_KEY = re.compile(r"^\s*[\"']?([\w.-]+)[\"']?\s*=")
 
-    For a known manifest type the declaration form is searched first (a JSON key,
-    a TOML key, a PEP 508 string, `require x`, `Include="x"`, `gem 'x'`), so a
-    mention in `scripts` or `description` does not win. Falls back to the first
-    word match anywhere.
+
+def _toml_dependency_lines(text: str, manifest: str) -> set[int]:
+    """Line numbers that sit inside a dependency declaration of a TOML manifest.
+
+    A small line scanner (tables, keys, bracket depth), so a package name that
+    appears in `description` or `keywords` is never taken for its declaration.
+    """
+    lines: set[int] = set()
+    table, key, depth = "", "", 0
+    for i, raw in enumerate(text.splitlines(), start=1):
+        line = raw.split("#", 1)[0]
+        if depth == 0:
+            if m := _TOML_TABLE.match(line):
+                table = m.group(1).replace('"', "").replace("'", "")
+                key = ""
+                if manifest == "Cargo.toml" and _cargo_dep_table(table):
+                    lines.add(i)  # [dependencies.axum] names the crate in its header
+                continue
+            if m := _TOML_KEY.match(line):
+                key = m.group(1)
+        if _in_dependency_context(manifest, table, key):
+            lines.add(i)
+        depth = max(0, depth + line.count("[") - line.count("]"))
+    return lines
+
+
+def _cargo_dep_table(table: str) -> bool:
+    return any(part.endswith("dependencies") for part in table.split("."))
+
+
+def _in_dependency_context(manifest: str, table: str, key: str) -> bool:
+    if manifest == "Cargo.toml":
+        return _cargo_dep_table(table)
+    return (
+        (table == "project" and key == "dependencies")
+        or table in ("project.optional-dependencies", "dependency-groups")
+        or (table.startswith("tool.poetry") and table.endswith("dependencies"))
+    )
+
+
+def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
+    """Line number of the line that *declares* `needle` in a manifest.
+
+    For a known manifest type only the declaration form counts (a JSON key, a
+    PEP 508 string or TOML key inside a dependency table, `require x`,
+    `Include="x"`, `gem 'x'`). If it cannot be found the result is None, so the
+    evidence links to the file without a line rather than to an unrelated line.
+    With no manifest type, the first word match anywhere is returned.
     """
     n = re.escape(needle)
     end = r"(?=[\s\[<>=!~;,@\"']|$)"
     toml_key = rf"^\s*[\"']?{n}[\"']?\s*="
-    decl: list[str] = {
+    allowed: set[int] | None = None
+    if manifest in ("pyproject.toml", "Cargo.toml"):
+        allowed = _toml_dependency_lines(text, manifest)
+    decl: list[str] | None = {
         "package.json": [rf"\"{n}\"\s*:"],
         "pyproject.toml": [rf"[\"']{n}{end}", toml_key],
-        "Cargo.toml": [toml_key],
+        "Cargo.toml": [toml_key, rf"^\s*\[[\w.-]*dependencies\.{n}\]"],
         "go.mod": [rf"^\s*(require\s+)?{n}\s"],
         "Gemfile": [rf"^\s*gem\s+[\"']{n}[\"']"],
-    }.get(manifest or "", [])
+    }.get(manifest or "")
     if manifest and manifest.endswith(".csproj"):
         decl = [rf"(Include|Sdk)=\"{n}\""]
     elif manifest and manifest.startswith("requirements"):
         decl = [rf"^\s*{n}{end}"]
-    patterns = [*decl, rf"(?<![\w@/.-]){n}(?![\w-])"]
+    patterns = decl if decl is not None else [rf"(?<![\w@/.-]){n}(?![\w-])"]
     lines = text.splitlines()
     for pattern in patterns:
         rx = re.compile(pattern, re.IGNORECASE)
         for i, line in enumerate(lines, start=1):
-            if rx.search(line):
+            if (allowed is None or i in allowed) and rx.search(line):
                 return i
     return None
 
@@ -141,7 +190,7 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
                     n = _pep508(raw)
                     if n:
                         names.append(n)
-    except (ValueError, tomllib.TOMLDecodeError, AttributeError):
+    except (ValueError, TypeError, AttributeError):  # TOMLDecodeError is a ValueError
         return []
     seen: set[str] = set()
     deps: list[Dependency] = []
@@ -189,9 +238,10 @@ def _gomod_deps(text: str) -> list[str]:
 
 def pyproject_tools(text: str) -> set[str]:
     try:
-        return set(((tomllib.loads(text).get("tool")) or {}).keys())
+        tool = tomllib.loads(text).get("tool")
     except tomllib.TOMLDecodeError:
         return set()
+    return {str(k) for k in tool} if isinstance(tool, dict) else set()
 
 
 # --- file patterns ------------------------------------------------------------------

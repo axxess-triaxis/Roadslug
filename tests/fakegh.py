@@ -73,9 +73,11 @@ REPOS: dict[str, dict[str, Any]] = {
 }
 
 
-def _write(root: Path, path: str, params: dict[str, str], body: Any, **headers: str) -> None:
+def _write(
+    root: Path, path: str, params: dict[str, str], body: Any, status: int = 200, **headers: str
+) -> None:
     key = request_key(path, params)
-    payload = {"request": key, "status": 200, "headers": headers, "body": body}
+    payload = {"request": key, "status": status, "headers": headers, "body": body}
     (root / fixture_filename(key)).write_text(json.dumps(payload), encoding="utf-8")
 
 
@@ -102,6 +104,11 @@ def build_fixture_dev(root: Path) -> Path:
     link = f'<https://api.github.com{base}?type=owner&per_page=100&page=2>; rel="next"'
     _write(root, base, p1, listing[:2], link=link)
     _write(root, base, p2, listing[2:])
+
+    # An empty repository has no branch yet: GitHub answers 404.
+    _write(
+        root, f"/repos/{USER}/empty-repo/branches/main", {}, {"message": "Branch not found"}, 404
+    )
 
     for name, repo in REPOS.items():
         rp = f"/repos/{USER}/{name}"
