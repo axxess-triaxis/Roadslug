@@ -574,3 +574,19 @@ def test_csproj_framework_reference_is_read() -> None:
     )
     deps = {d.name: d.line for d in parse_manifest("Api.csproj", text)}
     assert deps["microsoft.aspnetcore.app"] == 2
+
+
+# --- ninth review round ---------------------------------------------------------------
+
+
+def test_csproj_multiple_sdks_are_split() -> None:
+    text = (
+        '<Project Sdk="Microsoft.NET.Sdk; Microsoft.NET.Sdk.Web/8.0.100">\n'
+        '  <PackageReference Include="Dapper" />\n'
+        "</Project>\n"
+    )
+    assert {d.name: d.line for d in parse_manifest("Api.csproj", text)} == {
+        "dapper": 2,
+        "microsoft.net.sdk": 1,
+        "microsoft.net.sdk.web": 1,
+    }

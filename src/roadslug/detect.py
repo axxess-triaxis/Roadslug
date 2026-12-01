@@ -282,7 +282,10 @@ def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
         "Gemfile": [rf"^\s*gem\s+[\"']{n}[\"']"],
     }.get(manifest or "")
     if manifest and manifest.endswith(".csproj"):
-        decl = [rf"\b(Include|Sdk)\s*=\s*[\"']{n}[\"']"]
+        decl = [
+            rf"\bInclude\s*=\s*[\"']{n}[\"']",
+            rf"\bSdk\s*=\s*[\"']([^\"']*;)?\s*{n}\s*(/[^;\"']*)?(;[^\"']*)?[\"']",
+        ]
     elif manifest and manifest.startswith("requirements"):
         decl = [rf"^\s*{n}{end}"]
     patterns = decl if decl is not None else [rf"(?<![\w@/.-]){n}(?![\w-])"]
@@ -330,7 +333,9 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
             xml = _strip_xml_comments(text)
             names = _xml_attrs(xml, "PackageReference", "Include")
             names += _xml_attrs(xml, "FrameworkReference", "Include")
-            names += _xml_attrs(xml, "Project", "Sdk")
+            # Sdk may list several SDKs, `;`-separated, each with an optional `/version`.
+            for sdks in _xml_attrs(xml, "Project", "Sdk"):
+                names += [p.split("/")[0].strip() for p in sdks.split(";") if p.strip()]
         elif name == "Gemfile":
             names = re.findall(r"^\s*gem\s+['\"]([^'\"]+)['\"]", text, re.MULTILINE)
         elif name.startswith("requirements"):
