@@ -91,6 +91,10 @@ def load_role(path: Path) -> Role:
         data = yaml.load(path.read_text(encoding="utf-8"), Loader=_UniqueKeyLoader)
     except FileNotFoundError:
         raise RoleError(f"role file not found: {path}") from None
+    except UnicodeDecodeError as exc:
+        raise RoleError(f"{path}: not valid UTF-8 ({exc.reason} at byte {exc.start})") from None
+    except OSError as exc:
+        raise RoleError(f"{path}: cannot read role file ({exc.strerror})") from None
     except yaml.YAMLError as exc:
         raise RoleError(f"{path}: invalid YAML: {exc}") from None
     try:

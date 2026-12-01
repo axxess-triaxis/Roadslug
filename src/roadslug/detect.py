@@ -161,7 +161,7 @@ def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
         "Gemfile": [rf"^\s*gem\s+[\"']{n}[\"']"],
     }.get(manifest or "")
     if manifest and manifest.endswith(".csproj"):
-        decl = [rf"(Include|Sdk)=\"{n}\""]
+        decl = [rf"\b(Include|Sdk)\s*=\s*[\"']{n}[\"']"]
     elif manifest and manifest.startswith("requirements"):
         decl = [rf"^\s*{n}{end}"]
     patterns = decl if decl is not None else [rf"(?<![\w@/.-]){n}(?![\w-])"]
@@ -204,8 +204,8 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
         elif name == "go.mod":
             names = _gomod_deps(text)
         elif name.endswith(".csproj"):
-            names = re.findall(r'PackageReference\s+Include="([^"]+)"', text)
-            names += re.findall(r'<Project\s+Sdk="([^"]+)"', text)
+            names = _xml_attrs(text, "PackageReference", "Include")
+            names += _xml_attrs(text, "Project", "Sdk")
         elif name == "Gemfile":
             names = re.findall(r"^\s*gem\s+['\"]([^'\"]+)['\"]", text, re.MULTILINE)
         elif name.startswith("requirements"):
@@ -229,6 +229,16 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
         seen.add(key)
         deps.append(Dependency(key, path, _line_of(text, declared, name)))
     return deps
+
+
+def _xml_attrs(text: str, element: str, attr: str) -> list[str]:
+    """Values of `attr` on every `<element ...>` tag, in any order or quote style."""
+    values: list[str] = []
+    for tag in re.findall(rf"<{element}\b[^>]*>", text):
+        m = re.search(rf"\b{attr}\s*=\s*([\"'])(.*?)\1", tag)
+        if m:
+            values.append(m.group(2))
+    return values
 
 
 def _npm_pairs(section: dict[str, Any]) -> list[tuple[str, str]]:

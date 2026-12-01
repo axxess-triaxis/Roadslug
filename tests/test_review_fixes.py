@@ -412,3 +412,27 @@ def test_failing_empty_probe_skips_repo_instead_of_aborting(fixture_dev: Path) -
     assert skipped["empty-repo"] is not None
     assert skipped["empty-repo"].startswith("not readable")
     assert {s.name for s in result.snapshots} == {"api-service", "web-app"}
+
+
+# --- fifth review round ---------------------------------------------------------------
+
+
+def test_csproj_attributes_in_any_order_and_quote_style() -> None:
+    text = (
+        "<Project Sdk='Microsoft.NET.Sdk.Web'>\n"
+        "  <PackageReference Version=\"2.1\" Include='Dapper' />\n"
+        '  <PackageReference Include = "xunit" />\n'
+        "</Project>\n"
+    )
+    assert {d.name: d.line for d in parse_manifest("Api.csproj", text)} == {
+        "microsoft.net.sdk.web": 1,
+        "dapper": 2,
+        "xunit": 3,
+    }
+
+
+def test_role_file_with_invalid_utf8_gives_role_error(tmp_path: Path) -> None:
+    p = tmp_path / "role.yml"
+    p.write_bytes(b"name: \xff\xfe bad\nrequired: []\n")
+    with pytest.raises(RoleError, match="UTF-8"):
+        load_role(p)
