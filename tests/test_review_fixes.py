@@ -682,3 +682,23 @@ def test_line_breaks_in_evidence_detail_cannot_forge_markdown() -> None:
     line = _evidence_line(ev)
     assert "\n" not in line and "\r" not in line and "\x00" not in line
     assert "forged section" in line
+
+
+def test_digest_suffixed_names_cannot_collide_with_safe_stems(tmp_path: Path) -> None:
+    import hashlib
+
+    from roadslug.report import write_reports
+
+    report = build_report(
+        user="u",
+        role=Role(name="R", required=[Requirement(skill="python")]),
+        role_file="r.yml",
+        snapshots=[],
+        summaries=[],
+        notes=[],
+        generated_at="t",
+        source="s",
+    )
+    d = hashlib.sha256(b"backend engineer").hexdigest()[:8]
+    stems = ["backend engineer", f"backend-engineer-{d}", f"backend-engineer~{d}"]
+    assert len({write_reports(report, tmp_path, s)[0].name for s in stems}) == 3

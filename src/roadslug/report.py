@@ -162,8 +162,9 @@ def write_reports(report: GapReport, out_dir: Path, role_stem: str) -> tuple[Pat
     stem = _safe(role_stem)
     if stem != role_stem:
         # Sanitising lost information, so distinct stems could collide: add a digest.
+        # `~` never survives _safe(), so a suffixed name cannot equal any safe stem.
         digest = hashlib.sha256(role_stem.encode("utf-8")).hexdigest()[:8]
-        stem = f"{stem}-{digest}" if stem else digest
+        stem = f"{stem}~{digest}"
     base = out_dir / f"{_safe(report.user.lower())}--{stem}"
     # Append, never with_suffix(): a dotted role stem (backend.v1) must survive.
     md, js = base.with_name(base.name + ".md"), base.with_name(base.name + ".json")
