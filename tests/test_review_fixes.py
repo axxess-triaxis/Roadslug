@@ -246,3 +246,11 @@ def test_distinct_role_files_get_distinct_report_names(tmp_path: Path) -> None:
     a, _ = write_reports(report, tmp_path, "backend_engineer")
     b, _ = write_reports(report, tmp_path, "backend-engineer")
     assert a != b
+
+
+def test_empty_repos_do_not_use_up_max_repos_slots(fixture_dev: Path) -> None:
+    # Alphabetical: api-service, empty-repo, (forked-lib), web-app.
+    result = scan_user(GitHubClient(FixtureTransport(fixture_dev)), "fixture-dev", max_repos=2)
+    assert [s.name for s in result.snapshots] == ["api-service", "web-app"]
+    skipped = {s.name: s.skipped for s in result.summaries if s.skipped}
+    assert skipped["empty-repo"] == "empty repository"

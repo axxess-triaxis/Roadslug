@@ -35,14 +35,23 @@ def scan_user(
         summary = RepoSummary(name=repo["name"], url=repo["html_url"])
         if repo.get("fork") and not include_forks:
             summary.skipped = "fork (forked code is not the user's own work; use --include-forks)"
-        elif max_repos is not None and len(picked) >= max_repos:
-            summary.skipped = f"over --max-repos {max_repos}"
         else:
             picked.append(repo)
             continue
         result.summaries.append(summary)
 
     for repo in picked:
+        # Count only repos that produced a snapshot, so empty or unreadable
+        # repos do not use up --max-repos slots.
+        if max_repos is not None and len(result.snapshots) >= max_repos:
+            result.summaries.append(
+                RepoSummary(
+                    name=repo["name"],
+                    url=repo["html_url"],
+                    skipped=f"over --max-repos {max_repos}",
+                )
+            )
+            continue
         progress(f"scanning {repo['full_name']}")
         try:
             snap = scan_repo(client, repo, result.notes)
