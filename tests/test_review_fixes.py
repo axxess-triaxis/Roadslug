@@ -796,3 +796,16 @@ def test_poetry_lookalike_table_does_not_take_the_line_anchor() -> None:
         "flask": 5,
         "pytest": 8,
     }
+
+
+def test_many_escaped_triple_quotes_scan_in_linear_time() -> None:
+    import time
+
+    body = (chr(92) + '"""x') * 100_000
+    text = '[project]\ndescription = """' + body + '"""\ndependencies = ["flask"]\n'
+    from roadslug.detect import _toml_code_lines
+
+    start = time.perf_counter()
+    _toml_code_lines(text)  # our scanner only; tomllib's own parse is not timed
+    assert time.perf_counter() - start < 0.5
+    assert {d.name: d.line for d in parse_manifest("pyproject.toml", text)} == {"flask": 3}

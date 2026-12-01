@@ -265,8 +265,10 @@ def _find_closer(line: str, delim: str, pos: int) -> int:
         i = line.find(delim, pos)
         if i < 0 or delim != '"""':
             return i
-        before = line[:i]
-        if (len(before) - len(before.rstrip("\\"))) % 2 == 0:
+        k = i - 1  # count backslashes backwards; slicing the prefix is quadratic
+        while k >= 0 and line[k] == "\\":
+            k -= 1
+        if (i - 1 - k) % 2 == 0:
             return i
         pos = i + 1
 
