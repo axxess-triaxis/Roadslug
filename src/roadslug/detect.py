@@ -81,6 +81,24 @@ def _pep508(spec: object) -> str | None:
     return m.group(1) if m else None
 
 
+_EGG = re.compile(r"[#&]egg=([A-Za-z0-9][A-Za-z0-9._-]*)")
+_VCS_URL = re.compile(r"^(git|hg|svn|bzr)\+", re.IGNORECASE)
+
+
+def _requirement_name(raw: str) -> str | None:
+    """Package name from one requirements line, including `-e`/VCS `#egg=` forms."""
+    line = raw.strip()
+    m = re.match(r"(-e|--editable)(\s+|=)(\S+)", line)
+    target = m.group(3) if m else (line.split()[0] if _VCS_URL.match(line) else None)
+    if target is not None:
+        egg = _EGG.search(target)
+        return egg.group(1) if egg else None
+    line = re.split(r"(?:^|\s)#", line, maxsplit=1)[0].strip()  # pip: `#` after space
+    if not line or line.startswith("-"):
+        return None  # other options: -r, -c, --index-url, ...
+    return _pep508(line)
+
+
 _TOML_TABLE = re.compile(r"^\s*\[\[?\s*([^\]]+?)\s*\]\]?\s*$")
 _TOML_KEY = re.compile(r"^\s*[\"']?([\w.-]+)[\"']?\s*=")
 
@@ -92,7 +110,15 @@ def _strip_toml_comment(line: str) -> str:
     """
     quote: str | None = None
     escaped = False
-    for i, ch in enumerate(line):
+    i, size = 0, len(line)
+    while i < size:
+        ch = line[i]
+        if quote is None and line.startswith(('"""', "'''"), i):
+            end = _find_closer(line, line[i : i + 3], i + 3)
+            if end < 0:
+                return line  # opens a multi-line string; the caller handles it
+            i = end + 3
+            continue
         if quote:
             if escaped:
                 escaped = False
@@ -104,6 +130,7 @@ def _strip_toml_comment(line: str) -> str:
             quote = ch
         elif ch == "#":
             return line[:i]
+        i += 1
     return line
 
 
@@ -316,12 +343,9 @@ def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
         "Gemfile": [rf"^\s*gem\s+[\"']{n}[\"']"],
     }.get(manifest or "")
     if manifest and manifest.endswith(".csproj"):
-        decl = [
-            rf"\bInclude\s*=\s*[\"']{n}[\"']",
-            rf"\bSdk\s*=\s*[\"']([^\"']*;)?\s*{n}\s*(/[^;\"']*)?(;[^\"']*)?[\"']",
-        ]
+        return _csproj_line(_strip_xml_comments(text), needle)
     elif manifest and manifest.startswith("requirements"):
-        decl = [rf"^\s*{n}{end}"]
+        decl = [rf"^\s*{n}{end}", rf"[#&]egg={n}(?![\w.-])"]
     patterns = decl if decl is not None else [rf"(?<![\w@/.-]){n}(?![\w-])"]
     lines = text.splitlines()
     if allowed is not None:  # TOML: never match inside a comment
@@ -369,16 +393,14 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
             names += _xml_attrs(xml, "FrameworkReference", "Include")
             # Sdk may list several SDKs, `;`-separated, each with an optional `/version`.
             for sdks in _xml_attrs(xml, "Project", "Sdk"):
-                names += [p.split("/")[0].strip() for p in sdks.split(";") if p.strip()]
+                names += _sdk_names(sdks)
         elif name == "Gemfile":
             names = re.findall(r"^\s*gem\s+['\"]([^'\"]+)['\"]", text, re.MULTILINE)
         elif name.startswith("requirements"):
             for raw in text.splitlines():
-                raw = raw.split("#", 1)[0].strip()
-                if raw and not raw.startswith("-"):
-                    n = _pep508(raw)
-                    if n:
-                        names.append(n)
+                n = _requirement_name(raw)
+                if n:
+                    names.append(n)
     # TOMLDecodeError is a ValueError; deeply nested JSON or TOML raises RecursionError.
     except (ValueError, TypeError, AttributeError, RecursionError):
         return []
@@ -406,17 +428,44 @@ def _strip_xml_comments(text: str) -> str:
     )
 
 
+def _xml_tag_attrs(text: str, element: str) -> list[tuple[int, str, str]]:
+    """(offset, name, value) for each attribute on every `<element ...>` tag.
+
+    Quote-aware: a `>` inside a quoted value does not end the tag, and attributes are
+    walked left to right so a name inside another value is never matched.
+    """
+    found: list[tuple[int, str, str]] = []
+    for tag in re.finditer(rf"<{element}\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", text):
+        for m in re.finditer(r"([\w.:-]+)\s*=\s*([\"'])(.*?)\2", tag.group(0), re.DOTALL):
+            found.append((tag.start() + m.start(), m.group(1), m.group(3)))
+    return found
+
+
+def _sdk_names(value: str) -> list[str]:
+    """`Sdk` may list several SDKs, `;`-separated, each with an optional `/version`."""
+    return [p.split("/")[0].strip() for p in value.split(";") if p.strip()]
+
+
+def _csproj_line(xml: str, needle: str) -> int | None:
+    """Line of the dependency element that declares `needle`, never e.g. `<None>`."""
+    want = needle.lower()
+    hits = [
+        off
+        for el in ("PackageReference", "FrameworkReference")
+        for off, name, value in _xml_tag_attrs(xml, el)
+        if name == "Include" and value.strip().lower() == want
+    ]
+    hits += [
+        off
+        for off, name, value in _xml_tag_attrs(xml, "Project")
+        if name == "Sdk" and want in (s.lower() for s in _sdk_names(value))
+    ]
+    return xml.count("\n", 0, min(hits)) + 1 if hits else None
+
+
 def _xml_attrs(text: str, element: str, attr: str) -> list[str]:
     """Values of `attr` on every `<element ...>` tag, in any order or quote style."""
-    values: list[str] = []
-    # Quote-aware: a `>` inside a quoted attribute value does not end the tag.
-    for tag in re.findall(rf"<{element}\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", text):
-        # Walk attributes left to right so a name inside another value is never matched.
-        for m in re.finditer(r"([\w.:-]+)\s*=\s*([\"'])(.*?)\2", tag, re.DOTALL):
-            if m.group(1) == attr:
-                values.append(m.group(3))
-                break
-    return values
+    return [value for _, name, value in _xml_tag_attrs(text, element) if name == attr]
 
 
 def _npm_pairs(section: dict[str, Any]) -> list[tuple[str, str]]:

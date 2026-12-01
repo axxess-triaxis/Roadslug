@@ -822,3 +822,36 @@ def test_cargo_dotted_dependency_key_keeps_line_anchor() -> None:
         "axum": 5,
         "serde": 6,
     }
+
+
+# --- sixteenth review round -----------------------------------------------------------
+
+
+def test_hash_inside_single_line_triple_quoted_string_is_not_a_comment() -> None:
+    text = '[project]\ndescription = """text " # text"""\ndependencies = ["flask"]\n'
+    assert {d.name: d.line for d in parse_manifest("pyproject.toml", text)} == {"flask": 3}
+
+
+def test_csproj_anchor_ignores_non_dependency_elements() -> None:
+    text = (
+        "<Project>\n"
+        '  <None Include="Dapper" />\n'
+        "  <PackageReference\n"
+        '    Version="1" Include="Dapper" />\n'
+        "</Project>\n"
+    )
+    assert {d.name: d.line for d in parse_manifest("Api.csproj", text)} == {"dapper": 4}
+
+
+def test_editable_and_vcs_requirements_are_detected() -> None:
+    text = (
+        "-e git+https://example.com/repo.git#egg=fastapi\n"
+        "git+https://example.com/other.git@v1#egg=celery&subdirectory=src\n"
+        "-r base.txt\n"
+        "flask  # web framework\n"
+    )
+    assert {d.name: d.line for d in parse_manifest("requirements.txt", text)} == {
+        "fastapi": 1,
+        "celery": 2,
+        "flask": 4,
+    }
