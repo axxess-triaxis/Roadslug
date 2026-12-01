@@ -109,6 +109,14 @@ def build_fixture_dev(root: Path) -> Path:
     _write(
         root, f"/repos/{USER}/empty-repo/branches/main", {}, {"message": "Branch not found"}, 404
     )
+    # ...and its commit list answers 409 "Git Repository is empty".
+    _write(
+        root,
+        f"/repos/{USER}/empty-repo/commits",
+        {"per_page": "1"},
+        {"message": "Git Repository is empty."},
+        409,
+    )
 
     for name, repo in REPOS.items():
         rp = f"/repos/{USER}/{name}"
@@ -130,3 +138,10 @@ def build_fixture_dev(root: Path) -> Path:
                 {"encoding": "base64", "content": content},
             )
     return root
+
+
+def write_response(
+    root: Path, path: str, params: dict[str, str], body: Any, status: int = 200
+) -> None:
+    """Add or replace one recorded response (for tests that tweak the fixture)."""
+    _write(root, path, params, body, status)

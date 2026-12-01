@@ -254,3 +254,82 @@ def test_empty_repos_do_not_use_up_max_repos_slots(fixture_dev: Path) -> None:
     assert [s.name for s in result.snapshots] == ["api-service", "web-app"]
     skipped = {s.name: s.skipped for s in result.summaries if s.skipped}
     assert skipped["empty-repo"] == "empty repository"
+
+
+# --- third review round ---------------------------------------------------------------
+
+
+def test_npm_optional_dependencies_are_read() -> None:
+    text = '{"optionalDependencies": {"playwright": "1"}}'
+    assert {d.name for d in parse_manifest("package.json", text)} == {"playwright"}
+
+
+def test_cargo_target_specific_dependencies_are_read() -> None:
+    text = '[package]\nname = "x"\n[target.\'cfg(unix)\'.dependencies]\naxum = "0.7"\n'
+    assert {d.name: d.line for d in parse_manifest("Cargo.toml", text)} == {"axum": 4}
+
+
+@pytest.mark.parametrize("value", ["Wed, 21 Oct 2015 07:28:00 GMT", "soon"])
+def test_non_numeric_retry_after_still_gives_rate_limit_error(value: str) -> None:
+    class Always:
+        def get(self, path: str, params: Mapping[str, str]) -> Response:
+            return Response(429, {"retry-after": value}, {})
+
+    client = GitHubClient(Always(), max_wait_seconds=1, sleep=lambda _s: None)
+    with pytest.raises(RateLimitError):
+        client.languages("o", "r")
+
+
+def test_backslash_in_path_cannot_break_out_of_link_label() -> None:
+    from roadslug.report import _evidence_line
+
+    e = Evidence(
+        skill="python",
+        repo="r",
+        kind="file",
+        url="https://github.com/u/r/blob/x/a.py",
+        detail=r"1 Python file: a\](https://evil.example)\[.py",
+    )
+    line = _evidence_line(e)
+    # The path's own backslash is escaped (\\), then the bracket (\]).
+    expected = r"- [1 Python file: a\\\](https://evil.example)\\\[.py](https://github.com/u/r/"
+    assert line.startswith(expected)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "name: X\nrequired:\n  - skill: python\nnice-to-have:\n  - skill: go\n",
+        "name: X\nrequired:\n  - skill: python\n    weigth: 3\n",
+    ],
+)
+def test_unknown_role_fields_are_rejected(tmp_path: Path, body: str) -> None:
+    p = tmp_path / "role.yml"
+    p.write_text(body, encoding="utf-8")
+    with pytest.raises(RoleError, match="Extra inputs"):
+        load_role(p)
+
+
+def test_size_zero_and_missing_branch_is_not_called_empty(fixture_dev: Path) -> None:
+    # web-app: size 0 in the listing, and its default branch cannot be read,
+    # but the repository has commits. That is "not readable", not "empty".
+    (page1,) = fixture_dev.glob("users_fixture_dev_repos_page_1_*.json")
+    data = json.loads(page1.read_text("utf-8"))
+    for repo in data["body"]:
+        if repo["name"] == "web-app":
+            repo["size"] = 0
+    page1.write_text(json.dumps(data), "utf-8")
+    (branch,) = fixture_dev.glob("repos_fixture_dev_web_app_branches_main__*.json")
+    payload = json.loads(branch.read_text("utf-8"))
+    payload.update(status=404, body={"message": "Branch not found"})
+    branch.write_text(json.dumps(payload), "utf-8")
+    from tests.fakegh import write_response
+
+    write_response(
+        fixture_dev, "/repos/fixture-dev/web-app/commits", {"per_page": "1"}, [{"sha": "b"}]
+    )
+    result = scan_user(GitHubClient(FixtureTransport(fixture_dev)), "fixture-dev")
+    skipped = {s.name: s.skipped for s in result.summaries if s.skipped}
+    assert skipped["web-app"] is not None
+    assert skipped["web-app"].startswith("not readable")
+    assert skipped["empty-repo"] == "empty repository"

@@ -22,7 +22,8 @@ def _cell(text: str) -> str:
 
 def _evidence_line(e: Evidence) -> str:
     where = f"`{e.repo}`"
-    text = _cell(e.detail).replace("[", r"\[").replace("]", r"\]")
+    # Backslash first, so a path's own backslash cannot cancel the bracket escapes.
+    text = _cell(e.detail.replace("\\", "\\\\")).replace("[", r"\[").replace("]", r"\]")
     line = f"- [{text}]({e.url}) in {where}"
     if e.inferred:
         line += f" - *inferred: {e.reason}*"

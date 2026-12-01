@@ -58,8 +58,11 @@ def scan_user(
         except RateLimitError:
             raise  # stop the run with the GITHUB_TOKEN hint, never a partial report
         except GitHubError as exc:
-            # `size` is recomputed hourly, so only a failed read proves emptiness.
-            empty = isinstance(exc, NotFoundError) and (exc.status == 409 or not repo.get("size"))
+            # `size` is recomputed hourly and a 404 only means the ref was not found,
+            # so ask GitHub directly: an empty repository answers 409 on its commits.
+            empty = isinstance(exc, NotFoundError) and (
+                exc.status == 409 or client.is_empty(repo["owner"]["login"], repo["name"])
+            )
             reason = "empty repository" if empty else f"not readable ({exc})"
             result.summaries.append(
                 RepoSummary(name=repo["name"], url=repo["html_url"], skipped=reason)

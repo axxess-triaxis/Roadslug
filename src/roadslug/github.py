@@ -13,6 +13,7 @@ import re
 import time
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import quote, urlencode
@@ -182,7 +183,7 @@ class GitHubClient:
     def _wait_for_reset(self, resp: Response) -> None:
         h = resp.headers
         if "retry-after" in h:
-            wait = float(h["retry-after"])
+            wait = self._retry_after_seconds(h["retry-after"])
         elif "x-ratelimit-reset" in h:
             wait = max(0.0, float(h["x-ratelimit-reset"]) - self.clock()) + 1
         else:
@@ -216,6 +217,25 @@ class GitHubClient:
     def languages(self, owner: str, repo: str) -> dict[str, int]:
         body = self._get(f"/repos/{owner}/{repo}/languages").body
         return {str(k): int(v) for k, v in body.items()}
+
+    def _retry_after_seconds(self, value: str) -> float:
+        """Retry-After is either delta-seconds or an HTTP date; unknown means 60s."""
+        try:
+            return max(0.0, float(value))
+        except ValueError:
+            pass
+        try:
+            return max(0.0, parsedate_to_datetime(value).timestamp() - self.clock())
+        except (TypeError, ValueError):
+            return 60.0
+
+    def is_empty(self, owner: str, repo: str) -> bool:
+        """True only when GitHub says the repository has no commits (409)."""
+        try:
+            self._get(f"/repos/{owner}/{repo}/commits", {"per_page": "1"})
+        except NotFoundError as exc:
+            return exc.status == 409
+        return False
 
     def branch_head(self, owner: str, repo: str, branch: str) -> str:
         body = self._get(f"/repos/{owner}/{repo}/branches/{quote(branch, safe='')}").body

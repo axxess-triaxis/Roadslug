@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Self
 
 import yaml
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from roadslug.skills import SKILLS
 
@@ -17,6 +17,8 @@ class RoleError(ValueError):
 
 class Requirement(BaseModel):
     """Either one `skill`, or `any_of` several skills (best match counts)."""
+
+    model_config = ConfigDict(extra="forbid")  # a typo like `weigth` must not be ignored
 
     skill: str | None = None
     any_of: list[str] | None = None
@@ -51,6 +53,8 @@ class Requirement(BaseModel):
 
 
 class Role(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str
     description: str = ""
     required: list[Requirement]

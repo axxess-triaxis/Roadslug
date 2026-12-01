@@ -167,7 +167,12 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
     try:
         if name == "package.json":
             data = json.loads(text)
-            for key in ("dependencies", "devDependencies", "peerDependencies"):
+            for key in (
+                "dependencies",
+                "devDependencies",
+                "peerDependencies",
+                "optionalDependencies",
+            ):
                 names.extend((data.get(key) or {}).keys())
         elif name == "pyproject.toml":
             names = _pyproject_deps(tomllib.loads(text))
@@ -176,6 +181,9 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
             for key in ("dependencies", "dev-dependencies", "build-dependencies"):
                 names.extend((data.get(key) or {}).keys())
             names.extend(((data.get("workspace") or {}).get("dependencies") or {}).keys())
+            for spec in (data.get("target") or {}).values():  # [target.'cfg(..)'.dependencies]
+                for key in ("dependencies", "dev-dependencies", "build-dependencies"):
+                    names.extend((spec.get(key) or {}).keys())
         elif name == "go.mod":
             names = _gomod_deps(text)
         elif name.endswith(".csproj"):
