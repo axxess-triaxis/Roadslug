@@ -86,11 +86,19 @@ _TOML_KEY = re.compile(r"^\s*[\"']?([\w.-]+)[\"']?\s*=")
 
 
 def _strip_toml_comment(line: str) -> str:
-    """Drop a `# comment`, ignoring `#` inside quoted strings."""
+    """Drop a `# comment`, ignoring `#` inside quoted strings.
+
+    Basic strings ("...") honour backslash escapes; literal strings ('...') do not.
+    """
     quote: str | None = None
+    escaped = False
     for i, ch in enumerate(line):
         if quote:
-            if ch == quote:
+            if escaped:
+                escaped = False
+            elif ch == "\\" and quote == '"':
+                escaped = True
+            elif ch == quote:
                 quote = None
         elif ch in "\"'":
             quote = ch
@@ -168,6 +176,8 @@ def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
     lines = text.splitlines()
     if allowed is not None:  # TOML: never match inside a comment
         lines = [_strip_toml_comment(line) for line in lines]
+    elif manifest and manifest.endswith(".csproj"):  # XML: never match inside <!-- -->
+        lines = _strip_xml_comments(text).splitlines()
     for pattern in patterns:
         rx = re.compile(pattern, re.IGNORECASE)
         for i, line in enumerate(lines, start=1):
@@ -204,8 +214,9 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
         elif name == "go.mod":
             names = _gomod_deps(text)
         elif name.endswith(".csproj"):
-            names = _xml_attrs(text, "PackageReference", "Include")
-            names += _xml_attrs(text, "Project", "Sdk")
+            xml = _strip_xml_comments(text)
+            names = _xml_attrs(xml, "PackageReference", "Include")
+            names += _xml_attrs(xml, "Project", "Sdk")
         elif name == "Gemfile":
             names = re.findall(r"^\s*gem\s+['\"]([^'\"]+)['\"]", text, re.MULTILINE)
         elif name.startswith("requirements"):
@@ -229,6 +240,11 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
         seen.add(key)
         deps.append(Dependency(key, path, _line_of(text, declared, name)))
     return deps
+
+
+def _strip_xml_comments(text: str) -> str:
+    """Blank out `<!-- ... -->`, keeping its newlines so line numbers stay true."""
+    return re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.DOTALL)
 
 
 def _xml_attrs(text: str, element: str, attr: str) -> list[str]:

@@ -436,3 +436,36 @@ def test_role_file_with_invalid_utf8_gives_role_error(tmp_path: Path) -> None:
     p.write_bytes(b"name: \xff\xfe bad\nrequired: []\n")
     with pytest.raises(RoleError, match="UTF-8"):
         load_role(p)
+
+
+# --- sixth review round ---------------------------------------------------------------
+
+
+def test_csproj_commented_out_tags_are_ignored() -> None:
+    text = (
+        "<Project Sdk='Microsoft.NET.Sdk'>\n"
+        '  <!-- <PackageReference Include="Dapper" /> -->\n'
+        "  <!--\n"
+        '  <Project Sdk="Microsoft.NET.Sdk.Web">\n'
+        "  -->\n"
+        '  <PackageReference Include="xunit" />\n'
+        "</Project>\n"
+    )
+    assert {d.name: d.line for d in parse_manifest("Api.csproj", text)} == {
+        "microsoft.net.sdk": 1,
+        "xunit": 6,
+    }
+
+
+def test_toml_escaped_quote_does_not_end_string_for_comment_stripping() -> None:
+    text = (
+        "[project]\n"
+        "dependencies = [\n"
+        '  "pytest; platform_release == \'a\\"b\'", # "fastapi"\n'
+        '  "fastapi>=0.110",\n'
+        "]\n"
+    )
+    assert {d.name: d.line for d in parse_manifest("pyproject.toml", text)} == {
+        "pytest": 3,
+        "fastapi": 4,
+    }
