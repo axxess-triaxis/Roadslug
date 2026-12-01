@@ -166,13 +166,13 @@ def _toml_table_line(text: str, table: str) -> int | None:
 _NPM_SECTIONS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
 
 
-def _json_dependency_lines(text: str) -> set[int]:
-    """Lines holding a key that sits directly inside a top-level npm dependency section.
+def _json_dependency_keys(text: str) -> list[tuple[int, str]]:
+    """(line, decoded key) for keys directly inside a top-level npm dependency section.
 
     A small JSON tokenizer (strings, braces, line numbers), so a `scripts` entry
     or `description` that mentions a package never counts as its declaration.
     """
-    lines: set[int] = set()
+    keys: list[tuple[int, str]] = []
     stack: list[str | None] = []
     pending: str | None = None
     line, i, size = 1, 0, len(text)
@@ -188,9 +188,9 @@ def _json_dependency_lines(text: str) -> set[int]:
             while k < size and text[k] in " \t\r\n":
                 k += 1
             if k < size and text[k] == ":":
-                pending = text[i + 1 : j]
+                pending = _json_key(text[i + 1 : j])
                 if len(stack) == 2 and stack[-1] in _NPM_SECTIONS:
-                    lines.add(line)
+                    keys.append((line, pending))
             i = j
         elif ch == "{":
             stack.append(pending)
@@ -200,7 +200,15 @@ def _json_dependency_lines(text: str) -> set[int]:
         elif ch == ",":
             pending = None
         i += 1
-    return lines
+    return keys
+
+
+def _json_key(raw: str) -> str:
+    """Decode JSON escapes (such as unicode escapes) so a key matches its parsed name."""
+    try:
+        return str(json.loads('"' + raw + '"'))
+    except ValueError:
+        return raw
 
 
 _CARGO_DEP_KINDS = frozenset({"dependencies", "dev-dependencies", "build-dependencies"})
@@ -289,9 +297,10 @@ def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
     if manifest in ("pyproject.toml", "Cargo.toml"):
         allowed = _toml_dependency_lines(text, manifest)
     elif manifest == "package.json":
-        allowed = _json_dependency_lines(text)
+        # Compare decoded keys, so an escaped spelling still finds its own line.
+        want = needle.lower()
+        return next((ln for ln, k in _json_dependency_keys(text) if k.lower() == want), None)
     decl: list[str] | None = {
-        "package.json": [rf"\"{n}\"\s*:"],
         "pyproject.toml": [rf"[\"']{n}{end}", toml_key],
         "Cargo.toml": [toml_key, rf"^\s*\[.*dependencies\.[\"']?{n}[\"']?\]"],
         "go.mod": [rf"^\s*(require\s+)?{n}\s"],

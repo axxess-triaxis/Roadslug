@@ -750,3 +750,29 @@ def test_case_only_role_stems_get_distinct_names_case_insensitively(tmp_path: Pa
     names = [write_reports(report, tmp_path, s)[0].name for s in ["Backend", "backend", "BACKEND"]]
     assert len({n.lower() for n in names}) == 3
     assert "u--backend.md" in names
+
+
+# --- thirteenth review round ----------------------------------------------------------
+
+
+def test_escaped_json_dependency_key_keeps_line_anchor() -> None:
+    text = '{\n  "name": "x",\n  "dependencies": {\n    "\\u0072eact": "^18"\n  }\n}\n'
+    assert {d.name: d.line for d in parse_manifest("package.json", text)} == {"react": 4}
+
+
+def test_markdown_in_limitation_notes_is_literal() -> None:
+    from roadslug.report import to_markdown
+
+    report = build_report(
+        user="u",
+        role=Role(name="R", required=[Requirement(skill="python")]),
+        role_file="r.yml",
+        snapshots=[],
+        summaries=[],
+        notes=["r: could not read [click](https://attacker.example)/*x*/package.json (404)."],
+        generated_at="t",
+        source="s",
+    )
+    md = to_markdown(report)
+    assert "[click](https://attacker.example)" not in md
+    assert r"\[click\](https://attacker.example)/\*x\*/package.json" in md

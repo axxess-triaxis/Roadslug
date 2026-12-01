@@ -27,6 +27,11 @@ def _one_line(text: str) -> str:
     return re.sub(r"[\x00-\x1f\x7f\x85\u2028\u2029]", "\ufffd", text)
 
 
+def _md_text(text: str) -> str:
+    """Escape Markdown syntax so repository-derived text (paths in notes) stays literal."""
+    return re.sub(r"([\\`*_\[\]<>#|!~])", r"\\\1", text)
+
+
 def _evidence_line(e: Evidence) -> str:
     where = f"`{e.repo}`"
     # Backslash first, so a path's own backslash cannot cancel the bracket escapes.
@@ -147,7 +152,7 @@ def to_markdown(report: GapReport) -> str:
         out.append(f"| [{s.name}]({s.url}) | {commit} | {_cell(note)} |")
 
     out += ["", "## Limitations", ""]
-    out += [f"- {_one_line(x)}" for x in report.limitations]
+    out += [f"- {_md_text(_one_line(x))}" for x in report.limitations]
     out.append("")
     return "\n".join(out)
 
