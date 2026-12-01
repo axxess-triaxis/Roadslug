@@ -113,9 +113,8 @@ class RecordingTransport:
             "headers": dict(resp.headers),
             "body": resp.body,
         }
-        (self.root / fixture_filename(key)).write_text(
-            json.dumps(payload, indent=1, sort_keys=True) + "\n", encoding="utf-8"
-        )
+        text = json.dumps(payload, indent=1, sort_keys=True) + "\n"
+        (self.root / fixture_filename(key)).write_text(text, encoding="utf-8", newline="\n")
         return resp
 
 
