@@ -1,0 +1,39 @@
+{
+ "body": {
+  "sha": "d0dd1f61b33d64e29d8bc1372a94ef6a2fee76a9",
+  "tree": [
+   {
+    "mode": "100644",
+    "path": "README.md",
+    "sha": "f4790267d0d362a90d6799759ece092616c40779",
+    "size": 780,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/Spoon-Knife/git/blobs/f4790267d0d362a90d6799759ece092616c40779"
+   },
+   {
+    "mode": "100644",
+    "path": "index.html",
+    "sha": "a83618bcf17b4e8e643de75d09adc0e892043020",
+    "size": 355,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/Spoon-Knife/git/blobs/a83618bcf17b4e8e643de75d09adc0e892043020"
+   },
+   {
+    "mode": "100644",
+    "path": "styles.css",
+    "sha": "9b8528455cf79bca41ac100bcb531fcbf580985e",
+    "size": 256,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/Spoon-Knife/git/blobs/9b8528455cf79bca41ac100bcb531fcbf580985e"
+   }
+  ],
+  "truncated": false,
+  "url": "https://api.github.com/repos/octocat/Spoon-Knife/git/trees/d0dd1f61b33d64e29d8bc1372a94ef6a2fee76a9"
+ },
+ "headers": {
+  "x-ratelimit-remaining": "4917",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/Spoon-Knife/git/trees/d0dd1f61b33d64e29d8bc1372a94ef6a2fee76a9?recursive=1",
+ "status": 200
+}

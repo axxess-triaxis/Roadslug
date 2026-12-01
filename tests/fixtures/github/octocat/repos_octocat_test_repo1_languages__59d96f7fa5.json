@@ -1,0 +1,9 @@
+{
+ "body": {},
+ "headers": {
+  "x-ratelimit-remaining": "4913",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/test-repo1/languages",
+ "status": 200
+}

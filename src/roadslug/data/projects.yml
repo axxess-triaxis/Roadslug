@@ -1,0 +1,477 @@
+# Build-to-proof project catalog.
+#
+# Each project is small (a few evenings), lives in a public repo, and ends with
+# evidence Roadslug can detect on the next run (`proof`).
+#
+# `skills` holds projects written for one skill. Skills without an entry use the
+# `templates` for their category; `{name}`, `{lang}`, `{manifest}` and `{test}`
+# are filled from the skill catalog (src/roadslug/skills.py).
+
+skills:
+  testing:
+    - title: Test-first kata library
+      pitch: Pick a small pure-logic problem (roman numerals, a URL slugifier, an INI parser) and build it test-first.
+      acceptance_criteria:
+        - At least 15 unit tests, written before the code they cover (visible in commit order).
+        - Tests cover at least two edge cases and one error path each.
+        - One command runs the suite locally, documented in the README.
+        - Line coverage of 90% or more, reported by the test runner.
+      proof: test files (for example `tests/test_*.py` or `*.test.ts`) in the repo tree.
+    - title: Characterisation tests for an old script
+      pitch: Take a script you wrote earlier without tests and pin its current behaviour before refactoring it.
+      acceptance_criteria:
+        - Golden-file or snapshot tests capture current output for at least 5 real inputs.
+        - One refactor commit lands with all tests still green.
+        - A bug found while writing tests gets its own failing test first, then the fix.
+      proof: test files plus a refactor commit that touches no test expectations.
+    - title: Property-based tests for a data structure
+      pitch: Implement a small data structure (LRU cache, interval set, ring buffer) and test it with a property-based testing library.
+      acceptance_criteria:
+        - At least 3 properties (for example "size never exceeds capacity").
+        - Example-based tests for at least 3 edge cases.
+        - The README explains each property in one sentence.
+      proof: test files that use a property-testing library (Hypothesis, fast-check, proptest).
+
+  e2e-testing:
+    - title: Playwright suite for a to-do app
+      pitch: Build a tiny to-do web app and cover the main user journeys end to end.
+      acceptance_criteria:
+        - Playwright (or Cypress) config committed; at least 5 end-to-end specs.
+        - Specs cover create, complete, delete, filter, and a reload that keeps state.
+        - Runs headless in CI and uploads a trace or video on failure.
+      proof: "`playwright.config.ts` (or `cypress.config.ts`) and a CI workflow that runs it."
+    - title: Smoke tests against a public demo site
+      pitch: Write end-to-end checks for a public demo site you do not own (for example a practice e-commerce site).
+      acceptance_criteria:
+        - At least 4 journeys, using role- or label-based selectors only.
+        - A page-object or fixture layer, so selectors live in one place.
+        - A scheduled CI run once a day, with results visible in the Actions tab.
+      proof: end-to-end runner config plus a scheduled workflow file.
+    - title: Visual regression check
+      pitch: Add screenshot comparison to a small static site.
+      acceptance_criteria:
+        - Baseline screenshots committed for 3 pages at 2 viewport sizes.
+        - An intentional CSS change makes the check fail, shown in a closed PR.
+        - The README documents how to update baselines.
+      proof: end-to-end runner config and baseline image files.
+
+  ci:
+    - title: CI for an existing repo
+      pitch: Add a GitHub Actions workflow to one of your repos that has none.
+      acceptance_criteria:
+        - Workflow runs lint and tests on push and on pull_request.
+        - Dependencies are cached; a warm run takes under 2 minutes.
+        - A status badge in the README links to the workflow.
+        - A PR that breaks a test shows a red check (link it in the README).
+      proof: "`.github/workflows/*.yml` in the repo."
+    - title: Matrix build
+      pitch: Make a small library run its tests on 2 language versions and 2 operating systems.
+      acceptance_criteria:
+        - A matrix strategy with at least 4 combinations, all green.
+        - fail-fast turned off, so every cell reports.
+        - Concurrency set to cancel superseded runs on the same branch.
+      proof: a workflow file with a `strategy.matrix` block.
+    - title: Release workflow
+      pitch: Publish a versioned artifact (a package, a container image or a GitHub Release) from a tag.
+      acceptance_criteria:
+        - Pushing a `v*` tag builds and publishes without manual steps.
+        - The release notes are generated from commits or PR titles.
+        - Secrets are referenced from repository secrets, never committed.
+      proof: a workflow file triggered on tags, plus at least one published release.
+
+  documentation:
+    - title: README overhaul
+      pitch: Rewrite the README of your most-used repo so a stranger can run it in 5 minutes.
+      acceptance_criteria:
+        - Sections for what it is, install, quick start, configuration and contributing.
+        - Every command in the README was copy-pasted and run while writing it.
+        - At least one diagram or screenshot.
+      proof: a README of 500 bytes or more at the repo root.
+    - title: Docs site
+      pitch: Publish a small documentation site (MkDocs, Docusaurus or similar) for a project.
+      acceptance_criteria:
+        - At least 4 pages - tutorial, how-to, reference, explanation.
+        - Built and deployed by CI to GitHub Pages.
+        - Broken-link check runs in CI.
+      proof: "`docs/*.md` or `mkdocs.yml` in the repo."
+    - title: Architecture decision records
+      pitch: Write ADRs for three real decisions in a project you maintain.
+      acceptance_criteria:
+        - Three ADRs in `docs/adr/` using one consistent template.
+        - Each names the options considered and why the others lost.
+        - The README links to the ADR index.
+      proof: "`docs/adr/*.md` files."
+
+  license:
+    - title: License your public repos
+      pitch: Choose a license for each public repo that lacks one.
+      acceptance_criteria:
+        - A LICENSE file at the root of every public, non-fork repo.
+        - The README states the license in one line.
+        - Package metadata (package.json, pyproject.toml) declares the same license.
+      proof: a root `LICENSE` file.
+    - title: Third-party notice check
+      pitch: Add a CI step that lists your dependencies' licenses and fails on a disallowed one.
+      acceptance_criteria:
+        - An allow-list of licenses in a config file.
+        - CI fails when a dependency with a non-allowed license is added (demonstrated in a PR).
+        - A generated THIRD_PARTY_NOTICES file is committed.
+      proof: a root `LICENSE` file plus a workflow running the license check.
+    - title: Contributor-ready repo
+      pitch: Make one repo ready for outside contributors.
+      acceptance_criteria:
+        - LICENSE, CONTRIBUTING.md and CODE_OF_CONDUCT.md at the root.
+        - Issue and PR templates under `.github/`.
+        - At least one issue labelled "good first issue" with clear acceptance criteria.
+      proof: a root `LICENSE` file and `.github/` templates.
+
+  static-typing:
+    - title: Strict typing migration
+      pitch: Turn on strict type checking in an existing project and fix every error.
+      acceptance_criteria:
+        - mypy --strict (or tsc --strict / pyright strict) passes with zero errors.
+        - "No blanket ignores; every remaining `type: ignore` has a comment saying why."
+        - The type check runs in CI.
+      proof: "`[tool.mypy]`, `mypy.ini`, `pyrightconfig.json` or a strict `tsconfig.json`."
+    - title: Typed API client
+      pitch: Write a small fully typed client for a public JSON API.
+      acceptance_criteria:
+        - Response types modelled explicitly (dataclasses, pydantic, zod, or TS interfaces).
+        - The type checker catches a deliberately wrong field access (show it in a test or a PR).
+        - Published typings (py.typed or .d.ts).
+      proof: a type-checker configuration file.
+    - title: Runtime validation at the boundary
+      pitch: Add schema validation at every external input of a service and derive static types from it.
+      acceptance_criteria:
+        - One schema per external input (HTTP body, env vars, config file).
+        - Static types are generated or inferred from the schemas, not written twice.
+        - Tests show that invalid input is rejected with a clear message.
+      proof: a type-checker configuration file plus schema modules.
+
+  linting:
+    - title: Lint and format gate
+      pitch: Add a linter and formatter to a project and enforce them in CI.
+      acceptance_criteria:
+        - Linter config committed (ruff, eslint, golangci-lint, clippy).
+        - Formatter check runs in CI and fails on unformatted code.
+        - Pre-commit hook config so it also runs locally.
+      proof: linter configuration (for example `ruff.toml`, `[tool.ruff]`, `eslint.config.js`).
+    - title: Custom lint rule
+      pitch: Write one custom lint rule that encodes a convention from your own codebase.
+      acceptance_criteria:
+        - The rule has tests with at least 3 passing and 3 failing samples.
+        - It runs as part of the normal lint command.
+        - The README explains the convention and why it matters.
+      proof: linter configuration that loads the custom rule.
+    - title: Warnings to zero
+      pitch: Take a repo with lint warnings and bring it to zero, one rule family per commit.
+      acceptance_criteria:
+        - The starting warning count is recorded in the first PR description.
+        - Each commit fixes one rule family, with no behaviour changes.
+        - CI fails on any new warning.
+      proof: linter configuration plus a CI step running it.
+
+  dependency-automation:
+    - title: Dependabot with grouping
+      pitch: Turn on automated dependency updates for a repo and keep the PR noise low.
+      acceptance_criteria:
+        - "`.github/dependabot.yml` covering every ecosystem in the repo, including GitHub Actions."
+        - Minor and patch updates grouped into one weekly PR.
+        - At least one update PR merged after CI passed.
+      proof: "`.github/dependabot.yml` or `renovate.json`."
+    - title: Renovate with auto-merge for safe updates
+      pitch: Configure Renovate to auto-merge patch updates that pass CI.
+      acceptance_criteria:
+        - "`renovate.json` with package rules for patch auto-merge."
+        - Major updates still need a human review.
+        - The README documents the policy.
+      proof: "`renovate.json`."
+    - title: Lockfile hygiene
+      pitch: Make installs reproducible and keep them that way automatically.
+      acceptance_criteria:
+        - A lockfile committed and CI installs with the frozen/locked flag.
+        - Automated updates refresh the lockfile.
+        - A vulnerability audit step runs weekly.
+      proof: a dependency automation config plus a lockfile.
+
+  containers:
+    - title: Containerise a service
+      pitch: Add a production-grade Dockerfile to one of your services.
+      acceptance_criteria:
+        - Multi-stage build; the final image runs as a non-root user.
+        - Final image under 200 MB, size recorded in the README.
+        - A HEALTHCHECK or a documented health endpoint.
+        - CI builds the image on every PR.
+      proof: a `Dockerfile` in the repo.
+    - title: Local stack with Compose
+      pitch: Run an app plus its database and cache locally with one command.
+      acceptance_criteria:
+        - "`compose.yaml` with app, database and one more service."
+        - Data persists across restarts through named volumes.
+        - "`docker compose up` from a clean clone works by following the README."
+      proof: "`compose.yaml` or `docker-compose.yml`."
+    - title: Image published from CI
+      pitch: Build and push a container image to GitHub Container Registry from Actions.
+      acceptance_criteria:
+        - Images tagged with the commit SHA and the semver tag.
+        - The image is scanned for vulnerabilities in CI.
+        - The README shows the `docker run` command for the published image.
+      proof: a `Dockerfile` plus a workflow that pushes the image.
+
+  terraform:
+    - title: Static site infrastructure as code
+      pitch: Describe the hosting for a static site (bucket, CDN, DNS) in Terraform.
+      acceptance_criteria:
+        - Plan output for a fresh workspace is shown in the README; nothing applied by hand.
+        - Variables for every environment-specific value; no secrets in code.
+        - "`terraform fmt -check` and `terraform validate` run in CI."
+      proof: "`*.tf` files."
+    - title: Reusable module
+      pitch: Extract a reusable Terraform module with inputs, outputs and an example.
+      acceptance_criteria:
+        - The module has typed variables with descriptions and validation rules.
+        - An `examples/` directory that uses the module.
+        - Module tests with `terraform test`.
+      proof: "`*.tf` files including a module and its tests."
+    - title: Drift check
+      pitch: Add a scheduled CI job that runs `terraform plan` and reports drift.
+      acceptance_criteria:
+        - Runs on a schedule with read-only credentials.
+        - A detected drift opens an issue automatically.
+        - The README documents how to reconcile.
+      proof: "`*.tf` files plus a scheduled workflow."
+
+  rest-api:
+    - title: Documented REST API
+      pitch: Build a small REST API (for example a bookmarks service) and publish its OpenAPI description.
+      acceptance_criteria:
+        - At least 5 endpoints with correct verbs and status codes (201, 204, 404, 422).
+        - An OpenAPI file committed (generated or hand-written) and kept in sync by a test.
+        - Pagination and filtering on the list endpoint.
+        - Integration tests for every endpoint.
+      proof: "`openapi.yaml`/`openapi.json` in the repo, plus test files."
+    - title: API versioning and errors
+      pitch: Add versioning and a consistent error format (RFC 9457 problem details) to an API.
+      acceptance_criteria:
+        - Two API versions served side by side, with one breaking change between them.
+        - Every error response uses one documented error shape.
+        - Contract tests for both versions.
+      proof: an OpenAPI description covering both versions.
+    - title: Rate-limited public endpoint
+      pitch: Add per-client rate limiting and caching headers to an API.
+      acceptance_criteria:
+        - 429 responses with a Retry-After header, covered by tests.
+        - ETag or Last-Modified support with conditional GET tests.
+        - Limits are configurable through environment variables.
+      proof: an OpenAPI description that documents the 429 response.
+
+  sql-databases:
+    - title: Schema with migrations
+      pitch: Design a relational schema for a small domain (library loans, expense sharing) with versioned migrations.
+      acceptance_criteria:
+        - At least 4 tables with foreign keys and one many-to-many relation.
+        - Migrations committed and applied from scratch in CI against a real database container.
+        - At least one index justified by a query plan pasted in the README.
+      proof: "`migrations/` or `*.sql` files in the repo."
+    - title: Reporting queries
+      pitch: Write analytical SQL (window functions, CTEs) over a public dataset.
+      acceptance_criteria:
+        - At least 5 queries in `.sql` files, each answering a stated question.
+        - Expected results checked by tests against a seeded database.
+        - The README explains one query plan and one optimisation.
+      proof: "`*.sql` files."
+    - title: Transactions and concurrency
+      pitch: Build a tiny money-transfer service and prove it stays correct under concurrent requests.
+      acceptance_criteria:
+        - Transfers run in transactions with an explicit isolation level.
+        - A concurrency test fires 100 parallel transfers and checks the totals.
+        - A migration adds a CHECK constraint that blocks negative balances.
+      proof: migration files plus test files.
+
+  graphql:
+    - title: GraphQL API over an existing dataset
+      pitch: Expose a public dataset through a GraphQL schema.
+      acceptance_criteria:
+        - A schema file with at least 4 types and one connection-style paginated field.
+        - A DataLoader (or equivalent) prevents N+1 queries, shown by a test.
+        - Query depth or complexity limits.
+      proof: "`*.graphql` schema files or a GraphQL server dependency."
+    - title: Typed GraphQL client
+      pitch: Generate typed client code from a schema and use it in a small UI or CLI.
+      acceptance_criteria:
+        - Operations in `.graphql` files; types generated in CI.
+        - CI fails when an operation no longer matches the schema.
+        - Two queries and one mutation.
+      proof: "`*.graphql` operation files."
+    - title: GraphQL subscriptions
+      pitch: Add a real-time subscription to a GraphQL API.
+      acceptance_criteria:
+        - One subscription field served over WebSocket.
+        - An integration test that receives at least 2 events.
+        - Auth checked on connection init.
+      proof: GraphQL schema files with a Subscription type.
+
+  typescript:
+    - title: Strict TypeScript utility package
+      pitch: Publish a small utility package written in strict TypeScript.
+      acceptance_criteria:
+        - "`tsconfig.json` with `strict: true` and no `any` in public types."
+        - Tests with vitest at 90%+ coverage.
+        - Builds ESM output with type declarations; published to npm or GitHub Packages.
+      proof: "`.ts` files plus `tsconfig.json`."
+    - title: JS-to-TS migration
+      pitch: Migrate one of your JavaScript projects to TypeScript, file by file.
+      acceptance_criteria:
+        - All source files converted; `allowJs` removed at the end.
+        - Each commit converts one module and keeps the build green.
+        - At least one bug found by the compiler, described in the PR.
+      proof: "`.ts` files plus `tsconfig.json`."
+    - title: Type-safe CLI
+      pitch: Build a Node CLI in TypeScript with validated input and typed config.
+      acceptance_criteria:
+        - Arguments parsed and validated (zod or similar) into typed objects.
+        - Unit tests for parsing, including invalid input.
+        - Installable with `npx` from the repo.
+      proof: "`.ts` files plus `tsconfig.json`."
+
+  html:
+    - title: Accessible landing page
+      pitch: Build a semantic, accessible single page without a framework.
+      acceptance_criteria:
+        - Landmarks, headings in order, labelled form controls.
+        - Lighthouse accessibility score 95+ (screenshot in the README).
+        - Keyboard-only navigation works for every interactive element.
+      proof: "`.html` files."
+    - title: Progressive form
+      pitch: Build a multi-step form that works without JavaScript and improves with it.
+      acceptance_criteria:
+        - Native validation attributes on every field.
+        - Submits without JavaScript; JavaScript adds inline feedback only.
+        - Tested with a screen reader, with notes in the README.
+      proof: "`.html` files."
+    - title: Email-safe template
+      pitch: Write a responsive HTML email template.
+      acceptance_criteria:
+        - Renders correctly in at least 3 mail clients (screenshots).
+        - Has a plain-text alternative.
+        - Inline styles generated by a build step.
+      proof: "`.html` files."
+
+  css:
+    - title: Responsive layout system
+      pitch: Build a small layout system with CSS Grid, Flexbox and custom properties.
+      acceptance_criteria:
+        - Works from 320px to 1920px with no horizontal scroll.
+        - A theme switch (light/dark) through custom properties only.
+        - A demo page showing every layout primitive.
+      proof: "`.css` or `.scss` files."
+    - title: Component styles with tests
+      pitch: Style 5 UI components and add visual regression checks.
+      acceptance_criteria:
+        - Each component has hover, focus-visible and disabled states.
+        - Visual snapshots committed and checked in CI.
+        - Colour contrast meets WCAG AA (documented).
+      proof: "`.css` files plus snapshot images."
+    - title: CSS architecture refactor
+      pitch: Refactor a stylesheet over 500 lines into a documented architecture (cascade layers or BEM).
+      acceptance_criteria:
+        - Uses `@layer` or a naming convention, explained in the README.
+        - No `!important` left (or each justified in a comment).
+        - Before/after screenshots show no visual change.
+      proof: "`.css` files."
+
+templates:
+  language:
+    - title: "{name} command-line tool"
+      pitch: Build a small, useful CLI in {name} (for example a log summariser or a file renamer).
+      acceptance_criteria:
+        - "Project set up with {manifest} and idiomatic {name} layout."
+        - "At least 10 tests with {test}, run in CI."
+        - Handles bad input with clear errors and a non-zero exit code.
+        - The README shows installation and three example commands.
+      proof: "{name} source files plus {manifest}."
+    - title: "{name} port of an existing project"
+      pitch: Re-implement a small tool you already wrote in another language, in {name}.
+      acceptance_criteria:
+        - Same behaviour as the original, checked by shared input/output fixtures.
+        - "Tests with {test}."
+        - The README compares the two versions (size, speed, what was easier or harder).
+      proof: "{name} source files plus {manifest}."
+    - title: "{name} library with docs"
+      pitch: Publish a tiny library in {name} that solves one problem well.
+      acceptance_criteria:
+        - Public API documented with examples.
+        - "Tests with {test} at 90%+ coverage."
+        - Versioned release (tag plus changelog).
+      proof: "{name} source files plus {manifest}."
+
+  backend-framework:
+    - title: "{name} CRUD service"
+      pitch: Build a small {lang} service with {name} (for example a bookmarks or notes API).
+      acceptance_criteria:
+        - "{name} declared in the manifest; at least 5 endpoints."
+        - Input validation with clear 4xx errors.
+        - "Integration tests with {test}."
+        - Runs locally with one command, documented in the README.
+      proof: "{name} declared in the project manifest, plus test files."
+    - title: "{name} service with persistence"
+      pitch: Extend a {name} service with a real database and migrations.
+      acceptance_criteria:
+        - Data stored in PostgreSQL or SQLite, with migrations committed.
+        - Tests run against a throwaway database.
+        - Health endpoint reports database connectivity.
+      proof: "{name} declared in the manifest, plus migration files."
+    - title: "{name} auth and background jobs"
+      pitch: Add authentication and one background job to a {name} app.
+      acceptance_criteria:
+        - Token or session auth with tests for unauthorised access.
+        - One background or scheduled job with a test.
+        - Structured logging with request IDs.
+      proof: "{name} declared in the manifest, plus test files."
+
+  frontend-framework:
+    - title: "{name} dashboard"
+      pitch: Build a small dashboard in {name} over a public API.
+      acceptance_criteria:
+        - "{name} declared in package.json; at least 4 components."
+        - Loading, empty and error states for every data view.
+        - "Component tests with {test}."
+        - Deployed to a public URL linked from the README.
+      proof: "{name} declared in package.json, plus test files."
+    - title: "{name} form-heavy app"
+      pitch: Build a multi-step form app in {name} with client-side validation.
+      acceptance_criteria:
+        - Validation messages are accessible (aria-describedby, focus management).
+        - State survives a page reload.
+        - "Tests with {test} cover the happy path and two invalid inputs."
+      proof: "{name} declared in package.json, plus test files."
+    - title: "{name} component library"
+      pitch: Build 5 reusable {name} components with a visual catalogue (Storybook or similar).
+      acceptance_criteria:
+        - Each component has documented props and keyboard support.
+        - "Tests with {test} for each component."
+        - The catalogue is deployed and linked from the README.
+      proof: "{name} declared in package.json, plus test files."
+
+  generic:
+    - title: "Prove {name} in a small project"
+      pitch: Build the smallest real project that needs {name}.
+      acceptance_criteria:
+        - The README states the problem and how {name} solves it.
+        - Automated tests, run in CI.
+        - A short write-up of one trade-off you made.
+      proof: files in the repo that Roadslug maps to {name}.
+    - title: "Add {name} to an existing repo"
+      pitch: Bring {name} into a project you already have.
+      acceptance_criteria:
+        - One PR that adds it, with a description of why.
+        - Tests or CI show it working.
+        - The README documents it.
+      proof: files in the repo that Roadslug maps to {name}.
+    - title: "{name} teardown"
+      pitch: Rebuild a small piece of a well-known open-source project that uses {name}.
+      acceptance_criteria:
+        - Credits and links to the original.
+        - Tests for the rebuilt part.
+        - Notes on what you learned.
+      proof: files in the repo that Roadslug maps to {name}.

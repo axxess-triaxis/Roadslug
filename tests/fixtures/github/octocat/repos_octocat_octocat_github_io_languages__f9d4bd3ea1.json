@@ -1,0 +1,13 @@
+{
+ "body": {
+  "CSS": 14694,
+  "HTML": 3983,
+  "JavaScript": 48
+ },
+ "headers": {
+  "x-ratelimit-remaining": "4919",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/octocat.github.io/languages",
+ "status": 200
+}

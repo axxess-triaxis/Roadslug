@@ -1,0 +1,9 @@
+{
+ "body": {},
+ "headers": {
+  "x-ratelimit-remaining": "4928",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/git-consortium/languages",
+ "status": 200
+}

@@ -1,0 +1,38 @@
+# Role profile: Full-stack TypeScript Engineer.
+# Skill ids are defined in src/roadslug/skills.py.
+name: Full-stack TypeScript Engineer
+description: Ships web features end to end with TypeScript on both the browser and the server.
+
+required:
+  - skill: typescript
+    weight: 3
+  - any_of: [react, nextjs, vue, svelte]
+    label: A frontend framework (React, Next.js, Vue or Svelte)
+    weight: 3
+  - any_of: [express, nestjs, nextjs]
+    label: A Node.js server framework (Express, NestJS or Next.js)
+    weight: 2
+  - skill: testing
+    weight: 3
+  - skill: ci
+    weight: 2
+  - skill: documentation
+    weight: 1
+
+nice_to_have:
+  - skill: e2e-testing
+    weight: 2
+  - skill: sql-databases
+    weight: 2
+  - skill: html
+    weight: 1
+  - skill: css
+    weight: 1
+  - skill: linting
+    weight: 1
+  - skill: containers
+    weight: 1
+  - skill: graphql
+    weight: 1
+  - skill: license
+    weight: 1

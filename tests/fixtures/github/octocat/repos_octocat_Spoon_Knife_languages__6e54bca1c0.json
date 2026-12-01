@@ -1,0 +1,12 @@
+{
+ "body": {
+  "CSS": 256,
+  "HTML": 355
+ },
+ "headers": {
+  "x-ratelimit-remaining": "4916",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/Spoon-Knife/languages",
+ "status": 200
+}
