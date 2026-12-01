@@ -300,7 +300,8 @@ def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
     """
     n = re.escape(needle)
     end = r"(?=[\s\[<>=!~;,@\"']|$)"
-    toml_key = rf"^\s*[\"']?{n}[\"']?\s*="
+    # `axum = ...` or a dotted key under the crate, e.g. `axum.workspace = true`.
+    toml_key = rf"^\s*[\"']?{n}[\"']?\s*(\.[^=]*)?="
     allowed: set[int] | None = None
     if manifest in ("pyproject.toml", "Cargo.toml"):
         allowed = _toml_dependency_lines(text, manifest)

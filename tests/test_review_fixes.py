@@ -809,3 +809,16 @@ def test_many_escaped_triple_quotes_scan_in_linear_time() -> None:
     _toml_code_lines(text)  # our scanner only; tomllib's own parse is not timed
     assert time.perf_counter() - start < 0.5
     assert {d.name: d.line for d in parse_manifest("pyproject.toml", text)} == {"flask": 3}
+
+
+# --- fifteenth review round -----------------------------------------------------------
+
+
+def test_cargo_dotted_dependency_key_keeps_line_anchor() -> None:
+    text = (
+        '[package]\nname = "x"\n\n[dependencies]\naxum.workspace = true\n"serde" . version = "1"\n'
+    )
+    assert {d.name: d.line for d in parse_manifest("Cargo.toml", text)} == {
+        "axum": 5,
+        "serde": 6,
+    }
