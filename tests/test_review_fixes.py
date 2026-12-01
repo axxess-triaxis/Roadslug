@@ -469,3 +469,77 @@ def test_toml_escaped_quote_does_not_end_string_for_comment_stripping() -> None:
         "pytest": 3,
         "fastapi": 4,
     }
+
+
+# --- seventh review round -------------------------------------------------------------
+
+
+def test_toml_brackets_inside_strings_do_not_break_depth() -> None:
+    text = '[project]\ndescription = "Example [x"\ndependencies = ["fastapi"]\n'
+    assert {d.name: d.line for d in parse_manifest("pyproject.toml", text)} == {"fastapi": 3}
+
+
+def test_package_json_anchor_only_inside_dependency_sections() -> None:
+    text = (
+        "{\n"
+        '  "scripts": {\n'
+        '    "jest": "jest --ci"\n'
+        "  },\n"
+        '  "devDependencies": {\n'
+        '    "jest": "29.0.0"\n'
+        "  }\n"
+        "}\n"
+    )
+    assert {d.name: d.line for d in parse_manifest("package.json", text)} == {"jest": 6}
+
+
+def test_csproj_cdata_markup_is_ignored() -> None:
+    text = (
+        '<Project Sdk="Microsoft.NET.Sdk">\n'
+        "  <Description><![CDATA[\n"
+        '    <PackageReference Include="Dapper" />\n'
+        "  ]]></Description>\n"
+        '  <PackageReference Include="xunit" />\n'
+        "</Project>\n"
+    )
+    assert {d.name: d.line for d in parse_manifest("Api.csproj", text)} == {
+        "microsoft.net.sdk": 1,
+        "xunit": 5,
+    }
+
+
+def test_largest_root_readme_counts() -> None:
+    snap = RepoSnapshot(
+        owner="u",
+        name="r",
+        html_url="https://github.com/u/r",
+        commit="a" * 40,
+        files=[RepoFile(path="README", size=20), RepoFile(path="README.md", size=4000)],
+    )
+    docs = [e for e in detect(snap) if e.skill == "documentation"]
+    assert len(docs) == 1
+    assert not docs[0].inferred
+    assert docs[0].path == "README.md"
+
+
+def test_tool_config_anchors_to_table_header() -> None:
+    text = (
+        "[project]\n"
+        'description = "see tool.ruff and tool.mypy docs"\n'
+        "# tool.ruff is configured below\n"
+        "[tool.ruff]\n"
+        "line-length = 100\n"
+        "[tool.mypy.overrides]\n"
+        "x = 1\n"
+    )
+    snap = RepoSnapshot(
+        owner="u",
+        name="r",
+        html_url="https://github.com/u/r",
+        commit="a" * 40,
+        files=[RepoFile(path="pyproject.toml", size=10)],
+        manifests={"pyproject.toml": text},
+    )
+    urls = {e.skill: e.url for e in detect(snap) if e.path == "pyproject.toml"}
+    assert urls["linting"].endswith("#L4")
+    assert urls["static-typing"].endswith("#L6")

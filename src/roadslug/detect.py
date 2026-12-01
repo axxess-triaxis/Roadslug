@@ -128,7 +128,78 @@ def _toml_dependency_lines(text: str, manifest: str) -> set[int]:
                 key = m.group(1)
         if _in_dependency_context(manifest, table, key):
             lines.add(i)
-        depth = max(0, depth + line.count("[") - line.count("]"))
+        code = _blank_toml_strings(line)  # brackets inside "..." are not structure
+        depth = max(0, depth + code.count("[") - code.count("]"))
+    return lines
+
+
+def _blank_toml_strings(line: str) -> str:
+    """The line with the contents of quoted strings removed (quotes kept)."""
+    out: list[str] = []
+    quote: str | None = None
+    escaped = False
+    for ch in line:
+        if quote:
+            if escaped:
+                escaped = False
+            elif ch == "\\" and quote == '"':
+                escaped = True
+            elif ch == quote:
+                quote = None
+                out.append(ch)
+        else:
+            if ch in "\"'":
+                quote = ch
+            out.append(ch)
+    return "".join(out)
+
+
+def _toml_table_line(text: str, table: str) -> int | None:
+    """Line of the `[table]` (or `[table.sub]`, `[[table...]]`) header, if any."""
+    rx = re.compile(rf"^\s*\[\[?\s*{re.escape(table)}\s*(\.|\])")
+    for i, raw in enumerate(text.splitlines(), start=1):
+        if rx.match(_strip_toml_comment(raw)):
+            return i
+    return None
+
+
+_NPM_SECTIONS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
+
+
+def _json_dependency_lines(text: str) -> set[int]:
+    """Lines holding a key that sits directly inside a top-level npm dependency section.
+
+    A small JSON tokenizer (strings, braces, line numbers), so a `scripts` entry
+    or `description` that mentions a package never counts as its declaration.
+    """
+    lines: set[int] = set()
+    stack: list[str | None] = []
+    pending: str | None = None
+    line, i, size = 1, 0, len(text)
+    while i < size:
+        ch = text[i]
+        if ch == "\n":
+            line += 1
+        elif ch == '"':
+            j = i + 1
+            while j < size and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            k = j + 1
+            while k < size and text[k] in " \t\r\n":
+                k += 1
+            if k < size and text[k] == ":":
+                pending = text[i + 1 : j]
+                if len(stack) == 2 and stack[-1] in _NPM_SECTIONS:
+                    lines.add(line)
+            i = j
+        elif ch == "{":
+            stack.append(pending)
+            pending = None
+        elif ch == "}" and stack:
+            stack.pop()
+        elif ch == ",":
+            pending = None
+        i += 1
     return lines
 
 
@@ -161,6 +232,8 @@ def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
     allowed: set[int] | None = None
     if manifest in ("pyproject.toml", "Cargo.toml"):
         allowed = _toml_dependency_lines(text, manifest)
+    elif manifest == "package.json":
+        allowed = _json_dependency_lines(text)
     decl: list[str] | None = {
         "package.json": [rf"\"{n}\"\s*:"],
         "pyproject.toml": [rf"[\"']{n}{end}", toml_key],
@@ -244,7 +317,12 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
 
 def _strip_xml_comments(text: str) -> str:
     """Blank out `<!-- ... -->`, keeping its newlines so line numbers stay true."""
-    return re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.DOTALL)
+    return re.sub(
+        r"<!--.*?-->|<!\[CDATA\[.*?\]\]>",
+        lambda m: "\n" * m.group(0).count("\n"),
+        text,
+        flags=re.DOTALL,
+    )
 
 
 def _xml_attrs(text: str, element: str, attr: str) -> list[str]:
@@ -527,7 +605,7 @@ def detect(snap: RepoSnapshot) -> list[Evidence]:
         or f.path in ("mkdocs.yml", "docs/conf.py")
     ]
     if readmes:
-        r = readmes[0]
+        r = max(readmes, key=lambda f: (f.size, f.path))  # README and README.md can coexist
         if r.size >= MIN_README_BYTES:
             out.append(
                 Evidence(
@@ -597,7 +675,7 @@ def detect(snap: RepoSnapshot) -> list[Evidence]:
                 ("ruff", "linting"),
             ):
                 if tool in tools:
-                    line = _line_of(text, f"tool.{tool}")
+                    line = _toml_table_line(text, f"tool.{tool}")
                     out.append(
                         Evidence(
                             skill=skill_id,
