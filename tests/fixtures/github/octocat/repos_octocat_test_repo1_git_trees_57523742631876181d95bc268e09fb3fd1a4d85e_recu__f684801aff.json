@@ -1,0 +1,39 @@
+{
+ "body": {
+  "sha": "57523742631876181d95bc268e09fb3fd1a4d85e",
+  "tree": [
+   {
+    "mode": "100644",
+    "path": "2015-04-12-test-post-last-year.md",
+    "sha": "5f5e9946cf1746a46d9f26414fae474f3a28f318",
+    "size": 171,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/test-repo1/git/blobs/5f5e9946cf1746a46d9f26414fae474f3a28f318"
+   },
+   {
+    "mode": "100644",
+    "path": "2016-02-24-first-post.md",
+    "sha": "1817ecb005d3d42483a2b634d6a578d6631d2ae3",
+    "size": 287,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/test-repo1/git/blobs/1817ecb005d3d42483a2b634d6a578d6631d2ae3"
+   },
+   {
+    "mode": "100644",
+    "path": "2016-02-26-sample-post-jekyll.md",
+    "sha": "1e2a8d87c26e8c51312747f7255fcd7c434f23e6",
+    "size": 1041,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/test-repo1/git/blobs/1e2a8d87c26e8c51312747f7255fcd7c434f23e6"
+   }
+  ],
+  "truncated": false,
+  "url": "https://api.github.com/repos/octocat/test-repo1/git/trees/57523742631876181d95bc268e09fb3fd1a4d85e"
+ },
+ "headers": {
+  "x-ratelimit-remaining": "4914",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/test-repo1/git/trees/57523742631876181d95bc268e09fb3fd1a4d85e?recursive=1",
+ "status": 200
+}

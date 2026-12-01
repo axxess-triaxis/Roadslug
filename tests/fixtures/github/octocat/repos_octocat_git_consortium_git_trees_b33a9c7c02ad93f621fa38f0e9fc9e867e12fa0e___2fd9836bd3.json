@@ -1,0 +1,39 @@
+{
+ "body": {
+  "sha": "b33a9c7c02ad93f621fa38f0e9fc9e867e12fa0e",
+  "tree": [
+   {
+    "mode": "100644",
+    "path": "LICENSE",
+    "sha": "37a7d6ca3281f5d13d6a4f01e3fb759d9edbdc7f",
+    "size": 1077,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/git-consortium/git/blobs/37a7d6ca3281f5d13d6a4f01e3fb759d9edbdc7f"
+   },
+   {
+    "mode": "100644",
+    "path": "README.md",
+    "sha": "5687f2709fad262d3050e3f69b7e8fff67f7f4e2",
+    "size": 306,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/git-consortium/git/blobs/5687f2709fad262d3050e3f69b7e8fff67f7f4e2"
+   },
+   {
+    "mode": "100644",
+    "path": "product-backlog.md",
+    "sha": "1cb3fa158ca4fb160f404b57a71e58126762fc90",
+    "size": 13031,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/git-consortium/git/blobs/1cb3fa158ca4fb160f404b57a71e58126762fc90"
+   }
+  ],
+  "truncated": false,
+  "url": "https://api.github.com/repos/octocat/git-consortium/git/trees/b33a9c7c02ad93f621fa38f0e9fc9e867e12fa0e"
+ },
+ "headers": {
+  "x-ratelimit-remaining": "4929",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/git-consortium/git/trees/b33a9c7c02ad93f621fa38f0e9fc9e867e12fa0e?recursive=1",
+ "status": 200
+}

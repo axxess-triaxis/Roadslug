@@ -1,0 +1,101 @@
+{
+ "body": {
+  "_links": {
+   "html": "https://github.com/octocat/test-repo1/tree/gh-pages",
+   "self": "https://api.github.com/repos/octocat/test-repo1/branches/gh-pages"
+  },
+  "commit": {
+   "author": {
+    "avatar_url": "https://avatars.githubusercontent.com/u/6385062?v=4",
+    "events_url": "https://api.github.com/users/tomjoht/events{/privacy}",
+    "followers_url": "https://api.github.com/users/tomjoht/followers",
+    "following_url": "https://api.github.com/users/tomjoht/following{/other_user}",
+    "gists_url": "https://api.github.com/users/tomjoht/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/tomjoht",
+    "id": 6385062,
+    "login": "tomjoht",
+    "node_id": "MDQ6VXNlcjYzODUwNjI=",
+    "organizations_url": "https://api.github.com/users/tomjoht/orgs",
+    "received_events_url": "https://api.github.com/users/tomjoht/received_events",
+    "repos_url": "https://api.github.com/users/tomjoht/repos",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/tomjoht/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/tomjoht/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/tomjoht",
+    "user_view_type": "public"
+   },
+   "comments_url": "https://api.github.com/repos/octocat/test-repo1/commits/57523742631876181d95bc268e09fb3fd1a4d85e/comments",
+   "commit": {
+    "author": {
+     "date": "2016-03-19T07:13:09Z",
+     "email": "tomjohnson1492@gmail.com",
+     "name": "tomjohnson1492"
+    },
+    "comment_count": 12,
+    "committer": {
+     "date": "2016-03-19T07:13:09Z",
+     "email": "tomjohnson1492@gmail.com",
+     "name": "tomjohnson1492"
+    },
+    "message": "committing new version of jekyll doc theme -- 5.0, with some refinements to come with the documentation",
+    "tree": {
+     "sha": "a9b3537d9d88f16ab7b18d48be991cbce2b31117",
+     "url": "https://api.github.com/repos/octocat/test-repo1/git/trees/a9b3537d9d88f16ab7b18d48be991cbce2b31117"
+    },
+    "url": "https://api.github.com/repos/octocat/test-repo1/git/commits/57523742631876181d95bc268e09fb3fd1a4d85e",
+    "verification": {
+     "payload": null,
+     "reason": "unsigned",
+     "signature": null,
+     "verified": false,
+     "verified_at": null
+    }
+   },
+   "committer": {
+    "avatar_url": "https://avatars.githubusercontent.com/u/6385062?v=4",
+    "events_url": "https://api.github.com/users/tomjoht/events{/privacy}",
+    "followers_url": "https://api.github.com/users/tomjoht/followers",
+    "following_url": "https://api.github.com/users/tomjoht/following{/other_user}",
+    "gists_url": "https://api.github.com/users/tomjoht/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/tomjoht",
+    "id": 6385062,
+    "login": "tomjoht",
+    "node_id": "MDQ6VXNlcjYzODUwNjI=",
+    "organizations_url": "https://api.github.com/users/tomjoht/orgs",
+    "received_events_url": "https://api.github.com/users/tomjoht/received_events",
+    "repos_url": "https://api.github.com/users/tomjoht/repos",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/tomjoht/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/tomjoht/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/tomjoht",
+    "user_view_type": "public"
+   },
+   "html_url": "https://github.com/octocat/test-repo1/commit/57523742631876181d95bc268e09fb3fd1a4d85e",
+   "node_id": "MDY6Q29tbWl0NTYyNzExNjQ6NTc1MjM3NDI2MzE4NzYxODFkOTViYzI2OGUwOWZiM2ZkMWE0ZDg1ZQ==",
+   "parents": [],
+   "sha": "57523742631876181d95bc268e09fb3fd1a4d85e",
+   "url": "https://api.github.com/repos/octocat/test-repo1/commits/57523742631876181d95bc268e09fb3fd1a4d85e"
+  },
+  "name": "gh-pages",
+  "protected": false,
+  "protection": {
+   "enabled": false,
+   "required_status_checks": {
+    "checks": [],
+    "contexts": [],
+    "enforcement_level": "off"
+   }
+  },
+  "protection_url": "https://api.github.com/repos/octocat/test-repo1/branches/gh-pages/protection"
+ },
+ "headers": {
+  "x-ratelimit-remaining": "4915",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/test-repo1/branches/gh-pages",
+ "status": 200
+}

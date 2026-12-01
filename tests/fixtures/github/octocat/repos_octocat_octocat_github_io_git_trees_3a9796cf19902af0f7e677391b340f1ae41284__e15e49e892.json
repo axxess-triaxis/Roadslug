@@ -1,0 +1,124 @@
+{
+ "body": {
+  "sha": "3a9796cf19902af0f7e677391b340f1ae4128433",
+  "tree": [
+   {
+    "mode": "100644",
+    "path": "CNAME",
+    "sha": "4c4ed1065f62cdb0a10e731b795ed8fb834b3be8",
+    "size": 17,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/blobs/4c4ed1065f62cdb0a10e731b795ed8fb834b3be8"
+   },
+   {
+    "mode": "040000",
+    "path": "images",
+    "sha": "904b56dc3a0acd2c362e92e63f7844473f2e6acc",
+    "type": "tree",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/trees/904b56dc3a0acd2c362e92e63f7844473f2e6acc"
+   },
+   {
+    "mode": "100644",
+    "path": "images/bg_hr.png",
+    "sha": "514aee5056a320b059a4b92fc31385b01f3fd707",
+    "size": 78,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/blobs/514aee5056a320b059a4b92fc31385b01f3fd707"
+   },
+   {
+    "mode": "100644",
+    "path": "images/blacktocat.png",
+    "sha": "e160053a5bfc1f1891c5df1a04244b46132ed91c",
+    "size": 463,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/blobs/e160053a5bfc1f1891c5df1a04244b46132ed91c"
+   },
+   {
+    "mode": "100644",
+    "path": "images/icon_download.png",
+    "sha": "5a793f17688b22d0c98f8b32855f69daff65afaf",
+    "size": 216,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/blobs/5a793f17688b22d0c98f8b32855f69daff65afaf"
+   },
+   {
+    "mode": "100644",
+    "path": "images/sprite_download.png",
+    "sha": "f9f8de24c1c49ce421a44ce2a24ac22d045a39fe",
+    "size": 14832,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/blobs/f9f8de24c1c49ce421a44ce2a24ac22d045a39fe"
+   },
+   {
+    "mode": "100644",
+    "path": "index.html",
+    "sha": "b0a15e372034a04532e8587ff1abedb0a82873cc",
+    "size": 3983,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/blobs/b0a15e372034a04532e8587ff1abedb0a82873cc"
+   },
+   {
+    "mode": "040000",
+    "path": "javascripts",
+    "sha": "b5484ac6806b1cc2899a9f615e9439a46b850781",
+    "type": "tree",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/trees/b5484ac6806b1cc2899a9f615e9439a46b850781"
+   },
+   {
+    "mode": "100644",
+    "path": "javascripts/main.js",
+    "sha": "d8135d37b1f4b5043a444dadecb5ed610a1d33f9",
+    "size": 48,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/blobs/d8135d37b1f4b5043a444dadecb5ed610a1d33f9"
+   },
+   {
+    "mode": "100644",
+    "path": "params.json",
+    "sha": "585689f04524c24cb21104098e5c425937a83c3c",
+    "size": 2030,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/blobs/585689f04524c24cb21104098e5c425937a83c3c"
+   },
+   {
+    "mode": "040000",
+    "path": "stylesheets",
+    "sha": "4dca09ba34aeb88063053ad13bd47a9987cc40fa",
+    "type": "tree",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/trees/4dca09ba34aeb88063053ad13bd47a9987cc40fa"
+   },
+   {
+    "mode": "100644",
+    "path": "stylesheets/github-light.css",
+    "sha": "872a6f4b278380e83df9a3db922039309eb015c1",
+    "size": 2721,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/blobs/872a6f4b278380e83df9a3db922039309eb015c1"
+   },
+   {
+    "mode": "100644",
+    "path": "stylesheets/pygment_trac.css",
+    "sha": "e65cedff6e7f3938aa740bd0db3b0177fa4512ef",
+    "size": 4366,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/blobs/e65cedff6e7f3938aa740bd0db3b0177fa4512ef"
+   },
+   {
+    "mode": "100644",
+    "path": "stylesheets/stylesheet.css",
+    "sha": "3da348529914e7510610228b8703fc10219ff56a",
+    "size": 7607,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/octocat.github.io/git/blobs/3da348529914e7510610228b8703fc10219ff56a"
+   }
+  ],
+  "truncated": false,
+  "url": "https://api.github.com/repos/octocat/octocat.github.io/git/trees/3a9796cf19902af0f7e677391b340f1ae4128433"
+ },
+ "headers": {
+  "x-ratelimit-remaining": "4920",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/octocat.github.io/git/trees/3a9796cf19902af0f7e677391b340f1ae4128433?recursive=1",
+ "status": 200
+}

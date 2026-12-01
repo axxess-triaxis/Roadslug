@@ -1,0 +1,478 @@
+"""Detectors: turn a RepoSnapshot into Evidence.
+
+Rules of evidence:
+* direct evidence points at a file, workflow or manifest line that itself shows
+  the skill;
+* inferred evidence (``inferred=True``) always carries a ``reason``.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import tomllib
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+from typing import Any
+
+from roadslug.models import Evidence, EvidenceKind, RepoFile, RepoSnapshot
+from roadslug.skills import SKILLS
+
+VENDORED_DIRS = frozenset(
+    {
+        "node_modules",
+        "vendor",
+        "dist",
+        "build",
+        ".venv",
+        "venv",
+        "third_party",
+        "site-packages",
+        "bower_components",
+        ".next",
+        "target",
+        "bin",
+        "obj",
+    }
+)
+MANIFEST_NAMES = frozenset({"package.json", "pyproject.toml", "go.mod", "Cargo.toml", "Gemfile"})
+MAX_MANIFEST_DEPTH = 3
+MIN_README_BYTES = 500
+
+
+def is_vendored(path: str) -> bool:
+    return any(part in VENDORED_DIRS for part in PurePosixPath(path).parts[:-1])
+
+
+def is_manifest(path: str) -> bool:
+    p = PurePosixPath(path)
+    if is_vendored(path) or len(p.parts) > MAX_MANIFEST_DEPTH:
+        return False
+    name = p.name
+    return (
+        name in MANIFEST_NAMES
+        or name.endswith(".csproj")
+        or bool(re.fullmatch(r"requirements[\w.-]*\.txt", name))
+    )
+
+
+# --- manifest parsing ---------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Dependency:
+    name: str
+    manifest: str
+    line: int | None
+
+
+def _norm(name: str) -> str:
+    return name.strip().lower().replace("_", "-")
+
+
+_PEP508_NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
+
+
+def _pep508(spec: str) -> str | None:
+    m = _PEP508_NAME.match(spec)
+    return m.group(1) if m else None
+
+
+def _line_of(text: str, needle: str) -> int | None:
+    pattern = re.compile(rf"(?<![\w@/.-]){re.escape(needle)}(?![\w-])", re.IGNORECASE)
+    for i, line in enumerate(text.splitlines(), start=1):
+        if pattern.search(line):
+            return i
+    return None
+
+
+def parse_manifest(path: str, text: str) -> list[Dependency]:
+    """Return declared dependencies for a known manifest type (best effort)."""
+    name = PurePosixPath(path).name
+    names: list[str] = []
+    try:
+        if name == "package.json":
+            data = json.loads(text)
+            for key in ("dependencies", "devDependencies", "peerDependencies"):
+                names.extend((data.get(key) or {}).keys())
+        elif name == "pyproject.toml":
+            names = _pyproject_deps(tomllib.loads(text))
+        elif name == "Cargo.toml":
+            data = tomllib.loads(text)
+            for key in ("dependencies", "dev-dependencies", "build-dependencies"):
+                names.extend((data.get(key) or {}).keys())
+            names.extend(((data.get("workspace") or {}).get("dependencies") or {}).keys())
+        elif name == "go.mod":
+            names = _gomod_deps(text)
+        elif name.endswith(".csproj"):
+            names = re.findall(r'PackageReference\s+Include="([^"]+)"', text)
+            names += re.findall(r'<Project\s+Sdk="([^"]+)"', text)
+        elif name == "Gemfile":
+            names = re.findall(r"^\s*gem\s+['\"]([^'\"]+)['\"]", text, re.MULTILINE)
+        elif name.startswith("requirements"):
+            for raw in text.splitlines():
+                raw = raw.split("#", 1)[0].strip()
+                if raw and not raw.startswith("-"):
+                    n = _pep508(raw)
+                    if n:
+                        names.append(n)
+    except (ValueError, tomllib.TOMLDecodeError, AttributeError):
+        return []
+    seen: set[str] = set()
+    deps: list[Dependency] = []
+    for n in names:
+        key = _norm(n)
+        if key in seen:
+            continue
+        seen.add(key)
+        deps.append(Dependency(key, path, _line_of(text, n)))
+    return deps
+
+
+def _pyproject_deps(data: dict[str, Any]) -> list[str]:
+    specs: list[str] = []
+    project = data.get("project") or {}
+    specs.extend(project.get("dependencies") or [])
+    for group in (project.get("optional-dependencies") or {}).values():
+        specs.extend(group)
+    for group in (data.get("dependency-groups") or {}).values():
+        specs.extend(s for s in group if isinstance(s, str))
+    names = [n for n in (_pep508(s) for s in specs) if n]
+    poetry = (data.get("tool") or {}).get("poetry") or {}
+    names.extend(k for k in (poetry.get("dependencies") or {}) if k != "python")
+    names.extend(poetry.get("dev-dependencies") or {})
+    for group in (poetry.get("group") or {}).values():
+        names.extend(group.get("dependencies") or {})
+    return names
+
+
+def _gomod_deps(text: str) -> list[str]:
+    names: list[str] = []
+    in_block = False
+    for line in text.splitlines():
+        s = line.split("//", 1)[0].strip()
+        if s.startswith("require ("):
+            in_block = True
+        elif in_block and s == ")":
+            in_block = False
+        elif in_block and s:
+            names.append(s.split()[0])
+        elif s.startswith("require "):
+            names.append(s.split()[1])
+    return names
+
+
+def pyproject_tools(text: str) -> set[str]:
+    try:
+        return set(((tomllib.loads(text).get("tool")) or {}).keys())
+    except tomllib.TOMLDecodeError:
+        return set()
+
+
+# --- file patterns ------------------------------------------------------------------
+
+_TEST_FILE = re.compile(
+    r"(^test_.+\.py$|.+_test\.py$|.+\.(test|spec)\.[cm]?[jt]sx?$|.+_test\.go$"
+    r"|.+Tests?\.cs$|.+Tests?\.java$|.+_spec\.rb$)"
+)
+_TEST_DIRS = frozenset({"tests", "test", "__tests__", "spec"})
+_CODE_EXT = frozenset(
+    ext
+    for s in SKILLS.values()
+    if s.category == "language" and s.id not in ("html", "css")
+    for ext in s.extensions
+)
+
+
+def is_test_file(path: str) -> bool:
+    p = PurePosixPath(path)
+    if _TEST_FILE.match(p.name):
+        return True
+    return p.suffix in _CODE_EXT and any(part in _TEST_DIRS for part in p.parts[:-1])
+
+
+def _name_matches(patterns: Iterable[str]) -> Callable[[str], bool]:
+    regex = re.compile("|".join(f"(?:{p})" for p in patterns), re.IGNORECASE)
+    return lambda path: bool(regex.fullmatch(PurePosixPath(path).name))
+
+
+@dataclass(frozen=True)
+class FileRule:
+    skill: str
+    match: Callable[[str], bool]
+    describe: str
+    kind: EvidenceKind = "file"
+    root_only: bool = False
+
+
+FILE_RULES: list[FileRule] = [
+    FileRule(
+        "ci",
+        lambda p: bool(re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml", p)),
+        "GitHub Actions workflow",
+        kind="workflow",
+    ),
+    FileRule(
+        "ci",
+        lambda p: p in (".gitlab-ci.yml", ".circleci/config.yml"),
+        "CI pipeline config",
+        kind="workflow",
+    ),
+    FileRule(
+        "containers",
+        _name_matches([r"Dockerfile(\..+)?", r".+\.dockerfile", r"(docker-)?compose\.ya?ml"]),
+        "container build/compose file",
+    ),
+    FileRule("terraform", lambda p: p.endswith(".tf"), "Terraform configuration"),
+    FileRule(
+        "license",
+        _name_matches([r"LICEN[CS]E(\..+)?", r"COPYING(\..+)?"]),
+        "license file",
+        root_only=True,
+    ),
+    FileRule(
+        "static-typing",
+        _name_matches([r"tsconfig(\..+)?\.json", r"\.?mypy\.ini", r"pyrightconfig\.json"]),
+        "type-checker configuration",
+    ),
+    FileRule(
+        "linting",
+        _name_matches(
+            [
+                r"\.eslintrc(\..+)?",
+                r"eslint\.config\.[cm]?[jt]s",
+                r"\.?ruff\.toml",
+                r"\.flake8",
+                r"\.golangci\.ya?ml",
+                r"biome\.jsonc?",
+                r"\.prettierrc(\..+)?",
+                r"\.rubocop\.yml",
+                r"\.pre-commit-config\.yaml",
+            ]
+        ),
+        "linter/formatter configuration",
+    ),
+    FileRule(
+        "dependency-automation",
+        lambda p: (
+            p
+            in (
+                ".github/dependabot.yml",
+                ".github/dependabot.yaml",
+                "renovate.json",
+                "renovate.json5",
+                ".github/renovate.json",
+            )
+        ),
+        "automated dependency updates config",
+    ),
+    FileRule(
+        "e2e-testing",
+        _name_matches(
+            [r"playwright\.config\.[cm]?[jt]s", r"cypress\.config\.[cm]?[jt]s", r"cypress\.json"]
+        ),
+        "end-to-end test runner config",
+    ),
+    FileRule(
+        "sql-databases",
+        lambda p: (
+            p.endswith(".sql")
+            or p.endswith("schema.prisma")
+            or bool(re.search(r"(^|/)(migrations|alembic/versions)/[^/]+\.(py|sql|ts|js)$", p))
+        ),
+        "SQL schema or migration",
+    ),
+    FileRule(
+        "rest-api",
+        _name_matches([r"openapi\.(ya?ml|json)", r"swagger\.(ya?ml|json)"]),
+        "OpenAPI/Swagger API description",
+    ),
+    FileRule("graphql", lambda p: p.endswith((".graphql", ".gql")), "GraphQL schema/operation"),
+    FileRule("nextjs", _name_matches([r"next\.config\.[cm]?[jt]s"]), "Next.js config"),
+    FileRule("vue", lambda p: p.endswith(".vue"), "Vue single-file component"),
+    FileRule("svelte", lambda p: p.endswith(".svelte"), "Svelte component"),
+]
+
+
+# --- detection ----------------------------------------------------------------------
+
+
+def _pick(files: list[RepoFile]) -> RepoFile:
+    return min(files, key=lambda f: (len(PurePosixPath(f.path).parts), f.path))
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def detect(snap: RepoSnapshot) -> list[Evidence]:
+    """All evidence found in one repository snapshot."""
+    files = [f for f in snap.files if not is_vendored(f.path)]
+    out: list[Evidence] = []
+
+    def add_files(
+        skill: str, matched: list[RepoFile], what: str, kind: EvidenceKind = "file"
+    ) -> None:
+        if not matched:
+            return
+        rep = _pick(matched)
+        more = f" (+{len(matched) - 1} more)" if len(matched) > 1 else ""
+        out.append(
+            Evidence(
+                skill=skill,
+                repo=snap.name,
+                kind=kind,
+                url=snap.blob_url(rep.path),
+                path=rep.path,
+                detail=f"{what}: {rep.path}{more}",
+            )
+        )
+
+    # Languages: a real source file is direct evidence; linguist bytes alone are inferred.
+    for skill in SKILLS.values():
+        if skill.category != "language":
+            continue
+        matched = [f for f in files if PurePosixPath(f.path).suffix.lower() in skill.extensions]
+        if matched:
+            add_files(skill.id, matched, f"{_plural(len(matched), skill.name + ' file')}")
+        else:
+            nbytes = sum(snap.languages.get(n, 0) for n in skill.linguist)
+            if nbytes:
+                out.append(
+                    Evidence(
+                        skill=skill.id,
+                        repo=snap.name,
+                        kind="language-stats",
+                        url=snap.html_url,
+                        detail=f"GitHub language stats: {nbytes} bytes of {skill.name}",
+                        inferred=True,
+                        reason="GitHub reports this language, but no matching non-vendored file "
+                        "was found in the fetched tree"
+                        + (" (tree was truncated)" if snap.tree_truncated else ""),
+                    )
+                )
+
+    # Tests.
+    tests = [f for f in files if is_test_file(f.path)]
+    add_files("testing", tests, _plural(len(tests), "test file"))
+
+    # Simple path rules.
+    for rule in FILE_RULES:
+        matched = [
+            f for f in files if rule.match(f.path) and (not rule.root_only or "/" not in f.path)
+        ]
+        add_files(rule.skill, matched, rule.describe, kind=rule.kind)
+
+    # Documentation: a substantial README, or a docs site.
+    readmes = [
+        f
+        for f in files
+        if "/" not in f.path and re.fullmatch(r"readme(\..+)?", f.path, re.IGNORECASE)
+    ]
+    docs = [
+        f
+        for f in files
+        if (f.path.startswith("docs/") and f.path.endswith((".md", ".rst")))
+        or f.path in ("mkdocs.yml", "docs/conf.py")
+    ]
+    if readmes:
+        r = readmes[0]
+        if r.size >= MIN_README_BYTES:
+            out.append(
+                Evidence(
+                    skill="documentation",
+                    repo=snap.name,
+                    kind="file",
+                    url=snap.blob_url(r.path),
+                    path=r.path,
+                    detail=f"README of {r.size} bytes",
+                )
+            )
+        elif not docs:
+            out.append(
+                Evidence(
+                    skill="documentation",
+                    repo=snap.name,
+                    kind="file",
+                    url=snap.blob_url(r.path),
+                    path=r.path,
+                    detail=f"README of {r.size} bytes",
+                    inferred=True,
+                    reason=f"README exists but is under {MIN_README_BYTES} bytes",
+                )
+            )
+    add_files("documentation", docs, "docs page")
+
+    # Manifests: declared dependencies.
+    for mpath, text in sorted(snap.manifests.items()):
+        deps = {d.name: d for d in parse_manifest(mpath, text)}
+        for skill in SKILLS.values():
+            for pkg in skill.packages:
+                d = deps.get(_norm(pkg))
+                if d:
+                    out.append(
+                        Evidence(
+                            skill=skill.id,
+                            repo=snap.name,
+                            kind="dependency",
+                            url=snap.blob_url(mpath, d.line),
+                            path=mpath,
+                            detail=f"declares `{pkg}` in {mpath}",
+                        )
+                    )
+                    break
+            for pkg in skill.inferred_from_packages:
+                d = deps.get(_norm(pkg))
+                if d:
+                    out.append(
+                        Evidence(
+                            skill=skill.id,
+                            repo=snap.name,
+                            kind="dependency",
+                            url=snap.blob_url(mpath, d.line),
+                            path=mpath,
+                            detail=f"declares `{pkg}` in {mpath}",
+                            inferred=True,
+                            reason=f"`{pkg}` is commonly used for {skill.name}, but the "
+                            "dependency alone does not show the skill in use",
+                        )
+                    )
+                    break
+        if PurePosixPath(mpath).name == "pyproject.toml":
+            tools = pyproject_tools(text)
+            for tool, skill_id in (
+                ("mypy", "static-typing"),
+                ("pyright", "static-typing"),
+                ("ruff", "linting"),
+            ):
+                if tool in tools:
+                    line = _line_of(text, f"tool.{tool}")
+                    out.append(
+                        Evidence(
+                            skill=skill_id,
+                            repo=snap.name,
+                            kind="file",
+                            url=snap.blob_url(mpath, line),
+                            path=mpath,
+                            detail=f"[tool.{tool}] configured in {mpath}",
+                        )
+                    )
+
+    return _drop_shadowed(out)
+
+
+def _drop_shadowed(evidence: list[Evidence]) -> list[Evidence]:
+    """Within one repo, drop inferred evidence for a skill that has direct evidence."""
+    direct = {(e.skill, e.repo) for e in evidence if not e.inferred}
+    seen: set[tuple[str, str, str]] = set()
+    result: list[Evidence] = []
+    for e in evidence:
+        if e.inferred and (e.skill, e.repo) in direct:
+            continue
+        key = (e.skill, e.repo, e.url)
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(e)
+    return result

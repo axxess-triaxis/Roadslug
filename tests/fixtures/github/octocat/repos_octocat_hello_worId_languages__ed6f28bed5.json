@@ -1,0 +1,9 @@
+{
+ "body": {},
+ "headers": {
+  "x-ratelimit-remaining": "4925",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/hello-worId/languages",
+ "status": 200
+}

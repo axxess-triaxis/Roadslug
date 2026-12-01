@@ -1,0 +1,107 @@
+{
+ "body": {
+  "_links": {
+   "html": "https://github.com/octocat/git-consortium/tree/master",
+   "self": "https://api.github.com/repos/octocat/git-consortium/branches/master"
+  },
+  "commit": {
+   "author": {
+    "avatar_url": "https://avatars.githubusercontent.com/u/583231?v=4",
+    "events_url": "https://api.github.com/users/octocat/events{/privacy}",
+    "followers_url": "https://api.github.com/users/octocat/followers",
+    "following_url": "https://api.github.com/users/octocat/following{/other_user}",
+    "gists_url": "https://api.github.com/users/octocat/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/octocat",
+    "id": 583231,
+    "login": "octocat",
+    "node_id": "MDQ6VXNlcjU4MzIzMQ==",
+    "organizations_url": "https://api.github.com/users/octocat/orgs",
+    "received_events_url": "https://api.github.com/users/octocat/received_events",
+    "repos_url": "https://api.github.com/users/octocat/repos",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/octocat/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/octocat/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/octocat",
+    "user_view_type": "public"
+   },
+   "comments_url": "https://api.github.com/repos/octocat/git-consortium/commits/b33a9c7c02ad93f621fa38f0e9fc9e867e12fa0e/comments",
+   "commit": {
+    "author": {
+     "date": "2014-03-28T17:59:52Z",
+     "email": "octocat@nowhere.com",
+     "name": "The Octocat"
+    },
+    "comment_count": 7,
+    "committer": {
+     "date": "2014-03-28T17:59:52Z",
+     "email": "octocat@nowhere.com",
+     "name": "The Octocat"
+    },
+    "message": "Trainers and Courses features prioritized",
+    "tree": {
+     "sha": "74405b8e015388cb564fda2e47230e30cb8d088c",
+     "url": "https://api.github.com/repos/octocat/git-consortium/git/trees/74405b8e015388cb564fda2e47230e30cb8d088c"
+    },
+    "url": "https://api.github.com/repos/octocat/git-consortium/git/commits/b33a9c7c02ad93f621fa38f0e9fc9e867e12fa0e",
+    "verification": {
+     "payload": null,
+     "reason": "unsigned",
+     "signature": null,
+     "verified": false,
+     "verified_at": null
+    }
+   },
+   "committer": {
+    "avatar_url": "https://avatars.githubusercontent.com/u/583231?v=4",
+    "events_url": "https://api.github.com/users/octocat/events{/privacy}",
+    "followers_url": "https://api.github.com/users/octocat/followers",
+    "following_url": "https://api.github.com/users/octocat/following{/other_user}",
+    "gists_url": "https://api.github.com/users/octocat/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/octocat",
+    "id": 583231,
+    "login": "octocat",
+    "node_id": "MDQ6VXNlcjU4MzIzMQ==",
+    "organizations_url": "https://api.github.com/users/octocat/orgs",
+    "received_events_url": "https://api.github.com/users/octocat/received_events",
+    "repos_url": "https://api.github.com/users/octocat/repos",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/octocat/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/octocat/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/octocat",
+    "user_view_type": "public"
+   },
+   "html_url": "https://github.com/octocat/git-consortium/commit/b33a9c7c02ad93f621fa38f0e9fc9e867e12fa0e",
+   "node_id": "MDY6Q29tbWl0MTgyMjEyNzY6YjMzYTljN2MwMmFkOTNmNjIxZmEzOGYwZTlmYzllODY3ZTEyZmEwZQ==",
+   "parents": [
+    {
+     "html_url": "https://github.com/octocat/git-consortium/commit/6b9b40ef57b03d5c48ac5ca96ce80dade0949350",
+     "sha": "6b9b40ef57b03d5c48ac5ca96ce80dade0949350",
+     "url": "https://api.github.com/repos/octocat/git-consortium/commits/6b9b40ef57b03d5c48ac5ca96ce80dade0949350"
+    }
+   ],
+   "sha": "b33a9c7c02ad93f621fa38f0e9fc9e867e12fa0e",
+   "url": "https://api.github.com/repos/octocat/git-consortium/commits/b33a9c7c02ad93f621fa38f0e9fc9e867e12fa0e"
+  },
+  "name": "master",
+  "protected": false,
+  "protection": {
+   "enabled": false,
+   "required_status_checks": {
+    "checks": [],
+    "contexts": [],
+    "enforcement_level": "off"
+   }
+  },
+  "protection_url": "https://api.github.com/repos/octocat/git-consortium/branches/master/protection"
+ },
+ "headers": {
+  "x-ratelimit-remaining": "4930",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/git-consortium/branches/master",
+ "status": 200
+}

@@ -1,0 +1,68 @@
+"""Role profiles: YAML files listing required and nice-to-have skills with weights."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Self
+
+import yaml
+from pydantic import BaseModel, Field, ValidationError, model_validator
+
+from roadslug.skills import SKILLS
+
+
+class RoleError(ValueError):
+    """Raised when a role file is missing or malformed."""
+
+
+class Requirement(BaseModel):
+    """Either one `skill`, or `any_of` several skills (best match counts)."""
+
+    skill: str | None = None
+    any_of: list[str] | None = None
+    label: str | None = None
+    weight: float = Field(default=1.0, gt=0)
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if (self.skill is None) == (self.any_of is None):
+            raise ValueError("each requirement needs exactly one of `skill` or `any_of`")
+        unknown = [s for s in self.skills if s not in SKILLS]
+        if unknown:
+            raise ValueError(f"unknown skill id(s) {unknown}; known: {sorted(SKILLS)}")
+        return self
+
+    @property
+    def skills(self) -> list[str]:
+        return [self.skill] if self.skill else list(self.any_of or [])
+
+    @property
+    def id(self) -> str:
+        return self.skill or "any:" + "|".join(self.any_of or [])
+
+    @property
+    def display(self) -> str:
+        if self.label:
+            return self.label
+        names = [SKILLS[s].name for s in self.skills]
+        return names[0] if len(names) == 1 else "One of: " + ", ".join(names)
+
+
+class Role(BaseModel):
+    name: str
+    description: str = ""
+    required: list[Requirement]
+    nice_to_have: list[Requirement] = Field(default_factory=list)
+
+
+def load_role(path: Path) -> Role:
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise RoleError(f"role file not found: {path}") from None
+    except yaml.YAMLError as exc:
+        raise RoleError(f"{path}: invalid YAML: {exc}") from None
+    try:
+        return Role.model_validate(data)
+    except ValidationError as exc:
+        raise RoleError(f"{path}: invalid role profile:\n{exc}") from None

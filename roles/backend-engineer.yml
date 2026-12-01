@@ -1,0 +1,37 @@
+# Role profile: Backend Engineer.
+# Skill ids are defined in src/roadslug/skills.py. `any_of` gives credit for the
+# best-matching option. Weights are relative importance (any positive number).
+name: Backend Engineer
+description: Builds and runs server-side services and APIs backed by a relational database.
+
+required:
+  - any_of: [python, go, java, csharp, rust, typescript]
+    label: A backend language (Python, Go, Java, C#, Rust or TypeScript)
+    weight: 3
+  - skill: rest-api
+    weight: 3
+  - skill: sql-databases
+    weight: 3
+  - skill: testing
+    weight: 3
+  - skill: ci
+    weight: 2
+  - skill: containers
+    weight: 2
+  - skill: documentation
+    weight: 1
+
+nice_to_have:
+  - any_of: [fastapi, django, flask, express, nestjs, gin, aspnet-core, axum]
+    label: A backend web framework
+    weight: 2
+  - skill: static-typing
+    weight: 1
+  - skill: linting
+    weight: 1
+  - skill: dependency-automation
+    weight: 1
+  - skill: terraform
+    weight: 1
+  - skill: license
+    weight: 1

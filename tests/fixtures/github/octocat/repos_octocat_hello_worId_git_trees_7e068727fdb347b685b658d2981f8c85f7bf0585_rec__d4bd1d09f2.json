@@ -1,0 +1,23 @@
+{
+ "body": {
+  "sha": "7e068727fdb347b685b658d2981f8c85f7bf0585",
+  "tree": [
+   {
+    "mode": "100644",
+    "path": "README.md",
+    "sha": "34a74ca5a72358b1fdf42ad5f5f56d3e2f6b7902",
+    "size": 56,
+    "type": "blob",
+    "url": "https://api.github.com/repos/octocat/hello-worId/git/blobs/34a74ca5a72358b1fdf42ad5f5f56d3e2f6b7902"
+   }
+  ],
+  "truncated": false,
+  "url": "https://api.github.com/repos/octocat/hello-worId/git/trees/7e068727fdb347b685b658d2981f8c85f7bf0585"
+ },
+ "headers": {
+  "x-ratelimit-remaining": "4926",
+  "x-ratelimit-reset": "1796107532"
+ },
+ "request": "GET /repos/octocat/hello-worId/git/trees/7e068727fdb347b685b658d2981f8c85f7bf0585?recursive=1",
+ "status": 200
+}
