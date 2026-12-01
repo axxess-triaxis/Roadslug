@@ -867,3 +867,35 @@ def test_parenthesized_gemfile_declarations_are_detected() -> None:
         "pg": 3,
         "rails": 4,
     }
+
+
+# --- eighteenth review round ----------------------------------------------------------
+
+
+def test_python_names_are_normalised_per_pep_503() -> None:
+    text = "Pytest.Playwright>=0.4\nzope_interface\n"
+    assert [d.name for d in parse_manifest("requirements.txt", text)] == [
+        "pytest-playwright",
+        "zope-interface",
+    ]
+    snap = RepoSnapshot(
+        owner="u",
+        name="r",
+        html_url="https://github.com/u/r",
+        commit="a" * 40,
+        files=[RepoFile(path="requirements.txt", size=len(text))],
+        manifests={"requirements.txt": text},
+    )
+    assert any("pytest-playwright" in e.detail for e in detect(snap))
+
+
+def test_non_python_names_keep_their_dots() -> None:
+    text = '<Project Sdk="Microsoft.NET.Sdk.Web" />\n'
+    assert [d.name for d in parse_manifest("Api.csproj", text)] == ["microsoft.net.sdk.web"]
+
+
+def test_dotted_project_dependency_assignment_keeps_line_anchor() -> None:
+    top = 'title = "x"\nproject.name = "x"\nproject.dependencies = ["fastapi"]\n'
+    assert {d.name: d.line for d in parse_manifest("pyproject.toml", top)} == {"fastapi": 3}
+    under = '[project]\nname = "x"\noptional-dependencies.dev = ["flask"]\n'
+    assert {d.name: d.line for d in parse_manifest("pyproject.toml", under)} == {"flask": 3}

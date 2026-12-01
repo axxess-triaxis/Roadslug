@@ -71,6 +71,16 @@ def _norm(name: str) -> str:
     return name.strip().lower().replace("_", "-")
 
 
+def _pep503(name: str) -> str:
+    """Python distribution names: runs of `-`, `_` and `.` are equivalent (PEP 503)."""
+    return re.sub(r"[-_.]+", "-", name.strip().lower())
+
+
+def _is_python_manifest(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    return name == "pyproject.toml" or name.startswith("requirements")
+
+
 _PEP508_NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 
 
@@ -309,8 +319,12 @@ _POETRY_DEP_TABLE = re.compile(
 def _in_dependency_context(manifest: str, table: str, key: str) -> bool:
     if manifest == "Cargo.toml":
         return _cargo_dep_table(table)
+    # A dotted key is the same as a table: `project.dependencies = [...]` at top level,
+    # or `optional-dependencies.dev = [...]` under [project].
+    full = ".".join(part for part in (table, key) if part)
     return (
-        (table == "project" and key == "dependencies")
+        full == "project.dependencies"
+        or full.startswith(("project.optional-dependencies.", "dependency-groups."))
         or table in ("project.optional-dependencies", "dependency-groups")
         or _POETRY_DEP_TABLE.fullmatch(table) is not None
     )
@@ -411,7 +425,7 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
     for real, declared in aliased:
         if not isinstance(real, str) or not isinstance(declared, str) or not real.strip():
             continue  # malformed manifests can put numbers or tables here
-        key = _norm(real)
+        key = _pep503(real) if _is_python_manifest(path) else _norm(real)
         if key in seen:
             continue
         seen.add(key)
@@ -769,9 +783,10 @@ def detect(snap: RepoSnapshot) -> list[Evidence]:
     # Manifests: declared dependencies.
     for mpath, text in sorted(snap.manifests.items()):
         deps = {d.name: d for d in parse_manifest(mpath, text)}
+        key_of = _pep503 if _is_python_manifest(mpath) else _norm
         for skill in SKILLS.values():
             for pkg in skill.packages:
-                d = deps.get(_norm(pkg))
+                d = deps.get(key_of(pkg))
                 if d:
                     out.append(
                         Evidence(
@@ -785,7 +800,7 @@ def detect(snap: RepoSnapshot) -> list[Evidence]:
                     )
                     break
             for pkg in skill.inferred_from_packages:
-                d = deps.get(_norm(pkg))
+                d = deps.get(key_of(pkg))
                 if d:
                     out.append(
                         Evidence(
