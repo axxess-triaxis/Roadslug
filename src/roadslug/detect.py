@@ -85,6 +85,20 @@ _TOML_TABLE = re.compile(r"^\s*\[\[?\s*([^\]]+?)\s*\]\]?\s*$")
 _TOML_KEY = re.compile(r"^\s*[\"']?([\w.-]+)[\"']?\s*=")
 
 
+def _strip_toml_comment(line: str) -> str:
+    """Drop a `# comment`, ignoring `#` inside quoted strings."""
+    quote: str | None = None
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "#":
+            return line[:i]
+    return line
+
+
 def _toml_dependency_lines(text: str, manifest: str) -> set[int]:
     """Line numbers that sit inside a dependency declaration of a TOML manifest.
 
@@ -94,7 +108,7 @@ def _toml_dependency_lines(text: str, manifest: str) -> set[int]:
     lines: set[int] = set()
     table, key, depth = "", "", 0
     for i, raw in enumerate(text.splitlines(), start=1):
-        line = raw.split("#", 1)[0]
+        line = _strip_toml_comment(raw)
         if depth == 0:
             if m := _TOML_TABLE.match(line):
                 table = m.group(1).replace('"', "").replace("'", "")
@@ -142,7 +156,7 @@ def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
     decl: list[str] | None = {
         "package.json": [rf"\"{n}\"\s*:"],
         "pyproject.toml": [rf"[\"']{n}{end}", toml_key],
-        "Cargo.toml": [toml_key, rf"^\s*\[[\w.-]*dependencies\.{n}\]"],
+        "Cargo.toml": [toml_key, rf"^\s*\[.*dependencies\.[\"']?{n}[\"']?\]"],
         "go.mod": [rf"^\s*(require\s+)?{n}\s"],
         "Gemfile": [rf"^\s*gem\s+[\"']{n}[\"']"],
     }.get(manifest or "")
@@ -152,6 +166,8 @@ def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
         decl = [rf"^\s*{n}{end}"]
     patterns = decl if decl is not None else [rf"(?<![\w@/.-]){n}(?![\w-])"]
     lines = text.splitlines()
+    if allowed is not None:  # TOML: never match inside a comment
+        lines = [_strip_toml_comment(line) for line in lines]
     for pattern in patterns:
         rx = re.compile(pattern, re.IGNORECASE)
         for i, line in enumerate(lines, start=1):
@@ -164,6 +180,8 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
     """Return declared dependencies for a known manifest type (best effort)."""
     name = PurePosixPath(path).name
     names: list[str] = []
+    # (real package name, name as declared in the file) for aliased dependencies
+    aliased: list[tuple[str, str]] = []
     try:
         if name == "package.json":
             data = json.loads(text)
@@ -173,17 +191,16 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
                 "peerDependencies",
                 "optionalDependencies",
             ):
-                names.extend((data.get(key) or {}).keys())
+                aliased.extend(_npm_pairs(data.get(key) or {}))
         elif name == "pyproject.toml":
             names = _pyproject_deps(tomllib.loads(text))
         elif name == "Cargo.toml":
             data = tomllib.loads(text)
-            for key in ("dependencies", "dev-dependencies", "build-dependencies"):
-                names.extend((data.get(key) or {}).keys())
-            names.extend(((data.get("workspace") or {}).get("dependencies") or {}).keys())
-            for spec in (data.get("target") or {}).values():  # [target.'cfg(..)'.dependencies]
+            tables = [data, *(data.get("target") or {}).values()]  # [target.'cfg(..)'.deps]
+            for table in tables:
                 for key in ("dependencies", "dev-dependencies", "build-dependencies"):
-                    names.extend((spec.get(key) or {}).keys())
+                    aliased.extend(_cargo_pairs(table.get(key) or {}))
+            aliased.extend(_cargo_pairs((data.get("workspace") or {}).get("dependencies") or {}))
         elif name == "go.mod":
             names = _gomod_deps(text)
         elif name.endswith(".csproj"):
@@ -200,15 +217,40 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
                         names.append(n)
     except (ValueError, TypeError, AttributeError):  # TOMLDecodeError is a ValueError
         return []
+    aliased += [(n, n) for n in names]
     seen: set[str] = set()
     deps: list[Dependency] = []
-    for n in names:
-        key = _norm(n)
+    for real, declared in aliased:
+        if not isinstance(real, str) or not isinstance(declared, str) or not real.strip():
+            continue  # malformed manifests can put numbers or tables here
+        key = _norm(real)
         if key in seen:
             continue
         seen.add(key)
-        deps.append(Dependency(key, path, _line_of(text, n, name)))
+        deps.append(Dependency(key, path, _line_of(text, declared, name)))
     return deps
+
+
+def _npm_pairs(section: dict[str, Any]) -> list[tuple[str, str]]:
+    """`"my-react": "npm:react@^18"` declares react under the alias my-react."""
+    pairs: list[tuple[str, str]] = []
+    for declared, spec in section.items():
+        real = declared
+        if isinstance(spec, str) and spec.startswith("npm:"):
+            target = spec[4:]
+            at = target.find("@", 1)  # skip the @ of a scoped name
+            real = target[:at] if at > 0 else target
+        pairs.append((real, declared))
+    return pairs
+
+
+def _cargo_pairs(section: dict[str, Any]) -> list[tuple[str, str]]:
+    """`my-axum = { package = "axum" }` declares the axum crate as my-axum."""
+    pairs: list[tuple[str, str]] = []
+    for declared, spec in section.items():
+        real = spec.get("package") if isinstance(spec, dict) else None
+        pairs.append((real if isinstance(real, str) else declared, declared))
+    return pairs
 
 
 def _pyproject_deps(data: dict[str, Any]) -> list[str]:

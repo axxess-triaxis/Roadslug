@@ -333,3 +333,82 @@ def test_size_zero_and_missing_branch_is_not_called_empty(fixture_dev: Path) -> 
     assert skipped["web-app"] is not None
     assert skipped["web-app"].startswith("not readable")
     assert skipped["empty-repo"] == "empty repository"
+
+
+# --- fourth review round --------------------------------------------------------------
+
+
+def test_non_string_poetry_dependency_names_never_raise() -> None:
+    assert parse_manifest("pyproject.toml", "[tool.poetry]\ndependencies = [1]\n") == []
+
+
+def test_toml_comments_are_ignored_for_line_anchors() -> None:
+    text = '[project]\ndependencies = [\n  "pytest", # "fastapi"\n  "fastapi>=0.110",\n]\n'
+    assert {d.name: d.line for d in parse_manifest("pyproject.toml", text)} == {
+        "pytest": 3,
+        "fastapi": 4,
+    }
+
+
+def test_cargo_target_table_header_is_anchored() -> None:
+    text = '[package]\nname = "x"\n[target.\'cfg(windows)\'.dependencies.axum]\nversion = "0.7"\n'
+    assert {d.name: d.line for d in parse_manifest("Cargo.toml", text)} == {"axum": 3}
+
+
+def test_npm_alias_resolves_to_real_package() -> None:
+    text = (
+        '{\n  "dependencies": {\n    "my-react": "npm:react@^18",\n    "@s/x": "npm:@s/y@1"\n  }\n}'
+    )
+    assert {d.name: d.line for d in parse_manifest("package.json", text)} == {
+        "react": 3,
+        "@s/y": 4,
+    }
+
+
+def test_cargo_package_alias_resolves_to_real_crate() -> None:
+    text = '[dependencies]\nmy-axum = { package = "axum", version = "0.7" }\n'
+    assert {d.name: d.line for d in parse_manifest("Cargo.toml", text)} == {"axum": 2}
+
+
+def test_dotted_role_stems_get_distinct_report_names(tmp_path: Path) -> None:
+    from roadslug.report import write_reports
+
+    report = build_report(
+        user="u",
+        role=Role(name="R", required=[Requirement(skill="python")]),
+        role_file="r.yml",
+        snapshots=[],
+        summaries=[],
+        notes=[],
+        generated_at="t",
+        source="s",
+    )
+    a_md, a_js = write_reports(report, tmp_path, "backend.v1")
+    b_md, b_js = write_reports(report, tmp_path, "backend.v2")
+    assert len({a_md, a_js, b_md, b_js}) == 4
+    assert a_md.name == "u--backend.v1.md"
+
+
+def test_unhashable_yaml_key_gives_role_error(tmp_path: Path) -> None:
+    p = tmp_path / "role.yml"
+    p.write_text("? [a, b]\n: 1\nname: X\nrequired: []\n", encoding="utf-8")
+    with pytest.raises(RoleError):
+        load_role(p)
+
+
+def test_failing_empty_probe_skips_repo_instead_of_aborting(fixture_dev: Path) -> None:
+    from tests.fakegh import write_response
+
+    # empty-repo: branch 404, and the commits probe itself fails with a 500.
+    write_response(
+        fixture_dev,
+        "/repos/fixture-dev/empty-repo/commits",
+        {"per_page": "1"},
+        {"message": "Server Error"},
+        500,
+    )
+    result = scan_user(GitHubClient(FixtureTransport(fixture_dev)), "fixture-dev")
+    skipped = {s.name: s.skipped for s in result.summaries if s.skipped}
+    assert skipped["empty-repo"] is not None
+    assert skipped["empty-repo"].startswith("not readable")
+    assert {s.name for s in result.snapshots} == {"api-service", "web-app"}

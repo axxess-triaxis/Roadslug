@@ -153,7 +153,8 @@ def _safe(text: str) -> str:
 def write_reports(report: GapReport, out_dir: Path, role_stem: str) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     base = out_dir / f"{_safe(report.user.lower())}--{_safe(role_stem)}"
-    md, js = base.with_suffix(".md"), base.with_suffix(".json")
+    # Append, never with_suffix(): a dotted role stem (backend.v1) must survive.
+    md, js = base.with_name(base.name + ".md"), base.with_name(base.name + ".json")
     md.write_text(to_markdown(report), encoding="utf-8", newline="\n")
     js.write_text(to_json(report), encoding="utf-8", newline="\n")
     return md, js

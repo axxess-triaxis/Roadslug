@@ -235,6 +235,10 @@ class GitHubClient:
             self._get(f"/repos/{owner}/{repo}/commits", {"per_page": "1"})
         except NotFoundError as exc:
             return exc.status == 409
+        except RateLimitError:
+            raise
+        except GitHubError:
+            return False  # the probe itself failed: emptiness is not proven
         return False
 
     def branch_head(self, owner: str, repo: str, branch: str) -> str:
