@@ -345,7 +345,8 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
                     n = _pep508(raw)
                     if n:
                         names.append(n)
-    except (ValueError, TypeError, AttributeError):  # TOMLDecodeError is a ValueError
+    # TOMLDecodeError is a ValueError; deeply nested JSON or TOML raises RecursionError.
+    except (ValueError, TypeError, AttributeError, RecursionError):
         return []
     aliased += [(n, n) for n in names]
     seen: set[str] = set()
@@ -374,10 +375,13 @@ def _strip_xml_comments(text: str) -> str:
 def _xml_attrs(text: str, element: str, attr: str) -> list[str]:
     """Values of `attr` on every `<element ...>` tag, in any order or quote style."""
     values: list[str] = []
-    for tag in re.findall(rf"<{element}\b[^>]*>", text):
-        m = re.search(rf"\b{attr}\s*=\s*([\"'])(.*?)\1", tag)
-        if m:
-            values.append(m.group(2))
+    # Quote-aware: a `>` inside a quoted attribute value does not end the tag.
+    for tag in re.findall(rf"<{element}\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", text):
+        # Walk attributes left to right so a name inside another value is never matched.
+        for m in re.finditer(r"([\w.:-]+)\s*=\s*([\"'])(.*?)\2", tag, re.DOTALL):
+            if m.group(1) == attr:
+                values.append(m.group(3))
+                break
     return values
 
 

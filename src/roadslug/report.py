@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from pathlib import Path
 
@@ -152,7 +153,12 @@ def _safe(text: str) -> str:
 
 def write_reports(report: GapReport, out_dir: Path, role_stem: str) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    base = out_dir / f"{_safe(report.user.lower())}--{_safe(role_stem)}"
+    stem = _safe(role_stem)
+    if stem != role_stem:
+        # Sanitising lost information, so distinct stems could collide: add a digest.
+        digest = hashlib.sha256(role_stem.encode("utf-8")).hexdigest()[:8]
+        stem = f"{stem}-{digest}" if stem else digest
+    base = out_dir / f"{_safe(report.user.lower())}--{stem}"
     # Append, never with_suffix(): a dotted role stem (backend.v1) must survive.
     md, js = base.with_name(base.name + ".md"), base.with_name(base.name + ".json")
     md.write_text(to_markdown(report), encoding="utf-8", newline="\n")

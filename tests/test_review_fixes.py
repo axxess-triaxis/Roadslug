@@ -590,3 +590,63 @@ def test_csproj_multiple_sdks_are_split() -> None:
         "microsoft.net.sdk": 1,
         "microsoft.net.sdk.web": 1,
     }
+
+
+# --- tenth review round ---------------------------------------------------------------
+
+
+def test_deeply_nested_manifest_is_treated_as_unreadable() -> None:
+    text = '{"dependencies": ' + "[" * 100_000 + "]" * 100_000 + "}"
+    assert parse_manifest("package.json", text) == []
+
+
+def test_csproj_quoted_gt_does_not_end_the_tag() -> None:
+    text = (
+        "<Project>\n  <PackageReference Condition=\"'1' > '0'\" Include=\"Dapper\" />\n</Project>\n"
+    )
+    assert {d.name: d.line for d in parse_manifest("Api.csproj", text)} == {"dapper": 2}
+
+
+def test_csproj_attribute_name_inside_another_value_is_ignored() -> None:
+    text = (
+        '<Project>\n  <PackageReference Label="Include=\'Fake\'" Include="Dapper" />\n</Project>\n'
+    )
+    assert [d.name for d in parse_manifest("Api.csproj", text)] == ["dapper"]
+
+
+def test_role_stems_that_sanitize_alike_get_distinct_names(tmp_path: Path) -> None:
+    from roadslug.report import write_reports
+
+    report = build_report(
+        user="u",
+        role=Role(name="R", required=[Requirement(skill="python")]),
+        role_file="r.yml",
+        snapshots=[],
+        summaries=[],
+        notes=[],
+        generated_at="t",
+        source="s",
+    )
+    names = {
+        write_reports(report, tmp_path, stem)[0].name
+        for stem in ["backend engineer", "backend-engineer", "rôle", "rôlé", "ä", "ö"]
+    }
+    assert len(names) == 6
+    assert "u--backend-engineer.md" in names  # an already-safe stem keeps its name
+
+
+def test_409_from_branch_without_empty_commit_list_is_not_empty(fixture_dev: Path) -> None:
+    from tests.fakegh import write_response
+
+    (branch,) = fixture_dev.glob("repos_fixture_dev_web_app_branches_main__*.json")
+    payload = json.loads(branch.read_text("utf-8"))
+    payload.update(status=409, body={"message": "Conflict"})
+    branch.write_text(json.dumps(payload), "utf-8")
+    write_response(
+        fixture_dev, "/repos/fixture-dev/web-app/commits", {"per_page": "1"}, [{"sha": "b"}]
+    )
+    result = scan_user(GitHubClient(FixtureTransport(fixture_dev)), "fixture-dev")
+    skipped = {s.name: s.skipped for s in result.summaries if s.skipped}
+    assert skipped["web-app"] is not None
+    assert skipped["web-app"].startswith("not readable")
+    assert skipped["empty-repo"] == "empty repository"
