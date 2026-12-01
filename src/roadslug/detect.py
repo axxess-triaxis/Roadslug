@@ -271,13 +271,19 @@ def _find_closer(line: str, delim: str, pos: int) -> int:
         pos = i + 1
 
 
+# Poetry dependency tables: dependencies, dev-dependencies, group.<name>.dependencies
+_POETRY_DEP_TABLE = re.compile(
+    r"tool\.poetry\.(dependencies|dev-dependencies|group\.[^.]+\.dependencies)"
+)
+
+
 def _in_dependency_context(manifest: str, table: str, key: str) -> bool:
     if manifest == "Cargo.toml":
         return _cargo_dep_table(table)
     return (
         (table == "project" and key == "dependencies")
         or table in ("project.optional-dependencies", "dependency-groups")
-        or (table.startswith("tool.poetry") and table.endswith("dependencies"))
+        or _POETRY_DEP_TABLE.fullmatch(table) is not None
     )
 
 

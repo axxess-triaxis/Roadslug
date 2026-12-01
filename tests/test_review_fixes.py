@@ -776,3 +776,23 @@ def test_markdown_in_limitation_notes_is_literal() -> None:
     md = to_markdown(report)
     assert "[click](https://attacker.example)" not in md
     assert r"\[click\](https://attacker.example)/\*x\*/package.json" in md
+
+
+# --- fourteenth review round ----------------------------------------------------------
+
+
+def test_poetry_lookalike_table_does_not_take_the_line_anchor() -> None:
+    text = (
+        "[tool.poetryfoo.dependencies]\n"
+        'flask = "x"\n'
+        "\n"
+        "[tool.poetry.dependencies]\n"
+        'flask = "^3"\n'
+        "\n"
+        "[tool.poetry.group.dev.dependencies]\n"
+        'pytest = "^8"\n'
+    )
+    assert {d.name: d.line for d in parse_manifest("pyproject.toml", text)} == {
+        "flask": 5,
+        "pytest": 8,
+    }
