@@ -340,7 +340,7 @@ def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
         "pyproject.toml": [rf"[\"']{n}{end}", toml_key],
         "Cargo.toml": [toml_key, rf"^\s*\[.*dependencies\.[\"']?{n}[\"']?\]"],
         "go.mod": [rf"^\s*(require\s+)?{n}\s"],
-        "Gemfile": [rf"^\s*gem\s+[\"']{n}[\"']"],
+        "Gemfile": [rf"^\s*gem(\s+|\s*\(\s*)[\"']{n}[\"']"],
     }.get(manifest or "")
     if manifest and manifest.endswith(".csproj"):
         return _csproj_line(_strip_xml_comments(text), needle)
@@ -395,7 +395,8 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
             for sdks in _xml_attrs(xml, "Project", "Sdk"):
                 names += _sdk_names(sdks)
         elif name == "Gemfile":
-            names = re.findall(r"^\s*gem\s+['\"]([^'\"]+)['\"]", text, re.MULTILINE)
+            # `gem "x"` or the call form `gem("x")`
+            names = re.findall(r"^\s*gem(?:\s+|\s*\(\s*)['\"]([^'\"]+)['\"]", text, re.MULTILINE)
         elif name.startswith("requirements"):
             for raw in text.splitlines():
                 n = _requirement_name(raw)

@@ -855,3 +855,15 @@ def test_editable_and_vcs_requirements_are_detected() -> None:
         "celery": 2,
         "flask": 4,
     }
+
+
+# --- seventeenth review round ---------------------------------------------------------
+
+
+def test_parenthesized_gemfile_declarations_are_detected() -> None:
+    text = 'source "https://rubygems.org"\ngem("rspec")\ngem( "pg", "~> 1")\ngem "rails"\n'
+    assert {d.name: d.line for d in parse_manifest("Gemfile", text)} == {
+        "rspec": 2,
+        "pg": 3,
+        "rails": 4,
+    }
