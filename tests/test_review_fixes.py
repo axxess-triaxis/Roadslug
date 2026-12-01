@@ -650,3 +650,35 @@ def test_409_from_branch_without_empty_commit_list_is_not_empty(fixture_dev: Pat
     assert skipped["web-app"] is not None
     assert skipped["web-app"].startswith("not readable")
     assert skipped["empty-repo"] == "empty repository"
+
+
+# --- eleventh review round ------------------------------------------------------------
+
+
+def test_deeply_nested_pyproject_does_not_abort_detect() -> None:
+    text = "x = " + "[" * 100_000 + "]" * 100_000 + "\n"
+    snap = RepoSnapshot(
+        owner="u",
+        name="r",
+        html_url="https://github.com/u/r",
+        commit="a" * 40,
+        files=[RepoFile(path="pyproject.toml", size=len(text))],
+        manifests={"pyproject.toml": text},
+    )
+    detect(snap)  # must not raise RecursionError
+
+
+def test_line_breaks_in_evidence_detail_cannot_forge_markdown() -> None:
+    from roadslug.report import _evidence_line
+
+    ev = Evidence(
+        skill="python",
+        repo="r",
+        kind="file",
+        url="https://github.com/u/r/blob/a/x.py",
+        detail="x.py\n\n# forged section\r\nz\x00.py",
+        inferred=False,
+    )
+    line = _evidence_line(ev)
+    assert "\n" not in line and "\r" not in line and "\x00" not in line
+    assert "forged section" in line

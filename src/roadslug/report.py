@@ -21,10 +21,16 @@ def _cell(text: str) -> str:
     return text.replace("|", "\\|")
 
 
+def _one_line(text: str) -> str:
+    """Repository-controlled text (paths) may hold line breaks or other control
+    characters; replace them so they cannot start new Markdown blocks."""
+    return re.sub(r"[\x00-\x1f\x7f\x85\u2028\u2029]", "\ufffd", text)
+
+
 def _evidence_line(e: Evidence) -> str:
     where = f"`{e.repo}`"
     # Backslash first, so a path's own backslash cannot cancel the bracket escapes.
-    text = _cell(e.detail.replace("\\", "\\\\")).replace("[", r"\[").replace("]", r"\]")
+    text = _cell(_one_line(e.detail).replace("\\", "\\\\")).replace("[", r"\[").replace("]", r"\]")
     line = f"- [{text}]({e.url}) in {where}"
     if e.inferred:
         line += f" - *inferred: {e.reason}*"
@@ -141,7 +147,7 @@ def to_markdown(report: GapReport) -> str:
         out.append(f"| [{s.name}]({s.url}) | {commit} | {_cell(note)} |")
 
     out += ["", "## Limitations", ""]
-    out += [f"- {x}" for x in report.limitations]
+    out += [f"- {_one_line(x)}" for x in report.limitations]
     out.append("")
     return "\n".join(out)
 

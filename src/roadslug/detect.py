@@ -443,7 +443,7 @@ def _gomod_deps(text: str) -> list[str]:
 def pyproject_tools(text: str) -> set[str]:
     try:
         tool = tomllib.loads(text).get("tool")
-    except tomllib.TOMLDecodeError:
+    except (tomllib.TOMLDecodeError, RecursionError):  # deep nesting: treat as unreadable
         return set()
     return {str(k) for k in tool} if isinstance(tool, dict) else set()
 
