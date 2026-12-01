@@ -702,3 +702,51 @@ def test_digest_suffixed_names_cannot_collide_with_safe_stems(tmp_path: Path) ->
     d = hashlib.sha256(b"backend engineer").hexdigest()[:8]
     stems = ["backend engineer", f"backend-engineer-{d}", f"backend-engineer~{d}"]
     assert len({write_reports(report, tmp_path, s)[0].name for s in stems}) == 3
+
+
+# --- twelfth review round -------------------------------------------------------------
+
+
+def test_cargo_target_predicate_with_quoted_dot_keeps_line_anchor() -> None:
+    text = "\n".join(
+        [
+            "[package]",
+            'name = "x"',
+            "",
+            """[target.'cfg(target_feature = "sse4.2")'.dependencies]""",
+            'serde = "1"',
+            "",
+        ]
+    )
+    assert {d.name: d.line for d in parse_manifest("Cargo.toml", text)} == {"serde": 5}
+
+
+def test_escaped_triple_quote_does_not_end_multiline_string() -> None:
+    text = (
+        "[project]\n"
+        'name = "x"\n'
+        'description = """\n'
+        r'a \""" b' + "\n"
+        'dependencies = ["flask"]\n'
+        '"""\n'
+        'dependencies = ["flask"]\n'
+    )
+    assert {d.name: d.line for d in parse_manifest("pyproject.toml", text)} == {"flask": 7}
+
+
+def test_case_only_role_stems_get_distinct_names_case_insensitively(tmp_path: Path) -> None:
+    from roadslug.report import write_reports
+
+    report = build_report(
+        user="u",
+        role=Role(name="R", required=[Requirement(skill="python")]),
+        role_file="r.yml",
+        snapshots=[],
+        summaries=[],
+        notes=[],
+        generated_at="t",
+        source="s",
+    )
+    names = [write_reports(report, tmp_path, s)[0].name for s in ["Backend", "backend", "BACKEND"]]
+    assert len({n.lower() for n in names}) == 3
+    assert "u--backend.md" in names

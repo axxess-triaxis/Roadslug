@@ -159,10 +159,11 @@ def _safe(text: str) -> str:
 
 def write_reports(report: GapReport, out_dir: Path, role_stem: str) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    stem = _safe(role_stem)
+    # Lowercase so names stay distinct on case-insensitive filesystems (Windows, macOS).
+    stem = _safe(role_stem).lower()
     if stem != role_stem:
-        # Sanitising lost information, so distinct stems could collide: add a digest.
-        # `~` never survives _safe(), so a suffixed name cannot equal any safe stem.
+        # Sanitising or lowercasing lost information, so stems could collide: add a
+        # digest. `~` never survives _safe(), so it cannot equal any safe stem.
         digest = hashlib.sha256(role_stem.encode("utf-8")).hexdigest()[:8]
         stem = f"{stem}~{digest}"
     base = out_dir / f"{_safe(report.user.lower())}--{stem}"

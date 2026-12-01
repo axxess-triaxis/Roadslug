@@ -114,18 +114,19 @@ def _toml_dependency_lines(text: str, manifest: str) -> set[int]:
     appears in `description` or `keywords` is never taken for its declaration.
     """
     lines: set[int] = set()
-    table, key, depth = "", "", 0
+    table, raw_table, key, depth = "", "", "", 0
     for i, line in enumerate(_toml_code_lines(text), start=1):
         if depth == 0:
             if m := _TOML_TABLE.match(line):
-                table = m.group(1).replace('"', "").replace("'", "")
+                raw_table = m.group(1)  # quotes kept: Cargo cfg predicates may hold dots
+                table = raw_table.replace('"', "").replace("'", "")
                 key = ""
-                if manifest == "Cargo.toml" and _cargo_dep_table(table):
+                if manifest == "Cargo.toml" and _cargo_dep_table(raw_table):
                     lines.add(i)  # [dependencies.axum] names the crate in its header
                 continue
             if m := _TOML_KEY.match(line):
                 key = m.group(1)
-        if _in_dependency_context(manifest, table, key):
+        if _in_dependency_context(manifest, raw_table if manifest == "Cargo.toml" else table, key):
             lines.add(i)
         code = _blank_toml_strings(line)  # brackets inside "..." are not structure
         depth = max(0, depth + code.count("[") - code.count("]"))
@@ -208,7 +209,10 @@ _CARGO_DEP_KINDS = frozenset({"dependencies", "dev-dependencies", "build-depende
 def _cargo_dep_table(table: str) -> bool:
     """[dependencies], [dev-dependencies.x], [workspace.dependencies],
     [target.'cfg(..)'.dependencies] - but not e.g. [package.metadata.dependencies]."""
-    parts = table.split(".")
+    # Split on dots outside quotes: a cfg predicate may contain "sse4.2".
+    parts = [q.strip("\"'") for q in re.findall(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^.\"'\s]+", table)]
+    if not parts:
+        return False
     if parts[0] in _CARGO_DEP_KINDS:
         return True
     if parts[0] == "workspace":
@@ -230,7 +234,7 @@ def _toml_code_lines(text: str) -> list[str]:
     for raw in text.splitlines():
         line = raw
         if in_multi:
-            end = line.find(in_multi)
+            end = _find_closer(line, in_multi, 0)
             if end < 0:
                 out.append("")
                 continue
@@ -239,12 +243,24 @@ def _toml_code_lines(text: str) -> list[str]:
         code = _strip_toml_comment(line)
         for delim in ('"""', "'''"):
             start = code.find(delim)
-            if start >= 0 and code.count(delim) % 2 == 1:
+            if start >= 0 and _find_closer(code, delim, start + 3) < 0:
                 in_multi = delim
                 code = code[: start + 3]
                 break
         out.append(code)
     return out
+
+
+def _find_closer(line: str, delim: str, pos: int) -> int:
+    """Next `delim` at or after `pos`; in basic strings a backslash-escaped quote is skipped."""
+    while True:
+        i = line.find(delim, pos)
+        if i < 0 or delim != '"""':
+            return i
+        before = line[:i]
+        if (len(before) - len(before.rstrip("\\"))) % 2 == 0:
+            return i
+        pos = i + 1
 
 
 def _in_dependency_context(manifest: str, table: str, key: str) -> bool:
