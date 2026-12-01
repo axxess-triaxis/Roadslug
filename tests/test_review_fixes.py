@@ -543,3 +543,34 @@ def test_tool_config_anchors_to_table_header() -> None:
     urls = {e.skill: e.url for e in detect(snap) if e.path == "pyproject.toml"}
     assert urls["linting"].endswith("#L4")
     assert urls["static-typing"].endswith("#L6")
+
+
+# --- eighth review round --------------------------------------------------------------
+
+
+def test_multiline_toml_string_content_is_not_structure() -> None:
+    text = (
+        "[project]\n"
+        'name = "svc"\n'
+        'readme-text = """\n'
+        "[project]\n"
+        'dependencies = ["fastapi"]\n'
+        '"""\n'
+        'dependencies = ["fastapi>=0.110"]\n'
+    )
+    assert {d.name: d.line for d in parse_manifest("pyproject.toml", text)} == {"fastapi": 7}
+
+
+def test_cargo_metadata_tables_are_not_dependency_tables() -> None:
+    text = '[package.metadata.dependencies]\naxum = "docs only"\n[dependencies]\naxum = "0.7"\n'
+    assert {d.name: d.line for d in parse_manifest("Cargo.toml", text)} == {"axum": 4}
+
+
+def test_csproj_framework_reference_is_read() -> None:
+    text = (
+        '<Project Sdk="Microsoft.NET.Sdk">\n'
+        '  <FrameworkReference Include="Microsoft.AspNetCore.App" />\n'
+        "</Project>\n"
+    )
+    deps = {d.name: d.line for d in parse_manifest("Api.csproj", text)}
+    assert deps["microsoft.aspnetcore.app"] == 2

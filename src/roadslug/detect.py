@@ -115,8 +115,7 @@ def _toml_dependency_lines(text: str, manifest: str) -> set[int]:
     """
     lines: set[int] = set()
     table, key, depth = "", "", 0
-    for i, raw in enumerate(text.splitlines(), start=1):
-        line = _strip_toml_comment(raw)
+    for i, line in enumerate(_toml_code_lines(text), start=1):
         if depth == 0:
             if m := _TOML_TABLE.match(line):
                 table = m.group(1).replace('"', "").replace("'", "")
@@ -157,8 +156,8 @@ def _blank_toml_strings(line: str) -> str:
 def _toml_table_line(text: str, table: str) -> int | None:
     """Line of the `[table]` (or `[table.sub]`, `[[table...]]`) header, if any."""
     rx = re.compile(rf"^\s*\[\[?\s*{re.escape(table)}\s*(\.|\])")
-    for i, raw in enumerate(text.splitlines(), start=1):
-        if rx.match(_strip_toml_comment(raw)):
+    for i, line in enumerate(_toml_code_lines(text), start=1):
+        if rx.match(line):
             return i
     return None
 
@@ -203,8 +202,49 @@ def _json_dependency_lines(text: str) -> set[int]:
     return lines
 
 
+_CARGO_DEP_KINDS = frozenset({"dependencies", "dev-dependencies", "build-dependencies"})
+
+
 def _cargo_dep_table(table: str) -> bool:
-    return any(part.endswith("dependencies") for part in table.split("."))
+    """[dependencies], [dev-dependencies.x], [workspace.dependencies],
+    [target.'cfg(..)'.dependencies] - but not e.g. [package.metadata.dependencies]."""
+    parts = table.split(".")
+    if parts[0] in _CARGO_DEP_KINDS:
+        return True
+    if parts[0] == "workspace":
+        return len(parts) > 1 and parts[1] == "dependencies"
+    if parts[0] == "target":
+        return any(p in _CARGO_DEP_KINDS for p in parts[2:3])
+    return False
+
+
+def _toml_code_lines(text: str) -> list[str]:
+    """Each line with `# comments` removed and multi-line string bodies blanked.
+
+    Keeps one entry per source line, so indexes still map to line numbers. Text
+    inside a multi-line string (\"\"\"...\"\"\" or '''...''') is never treated
+    as a table header, key or dependency.
+    """
+    out: list[str] = []
+    in_multi: str | None = None
+    for raw in text.splitlines():
+        line = raw
+        if in_multi:
+            end = line.find(in_multi)
+            if end < 0:
+                out.append("")
+                continue
+            line = " " * (end + 3) + line[end + 3 :]  # keep what follows the closer
+            in_multi = None
+        code = _strip_toml_comment(line)
+        for delim in ('"""', "'''"):
+            start = code.find(delim)
+            if start >= 0 and code.count(delim) % 2 == 1:
+                in_multi = delim
+                code = code[: start + 3]
+                break
+        out.append(code)
+    return out
 
 
 def _in_dependency_context(manifest: str, table: str, key: str) -> bool:
@@ -248,7 +288,7 @@ def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
     patterns = decl if decl is not None else [rf"(?<![\w@/.-]){n}(?![\w-])"]
     lines = text.splitlines()
     if allowed is not None:  # TOML: never match inside a comment
-        lines = [_strip_toml_comment(line) for line in lines]
+        lines = _toml_code_lines(text)
     elif manifest and manifest.endswith(".csproj"):  # XML: never match inside <!-- -->
         lines = _strip_xml_comments(text).splitlines()
     for pattern in patterns:
@@ -289,6 +329,7 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
         elif name.endswith(".csproj"):
             xml = _strip_xml_comments(text)
             names = _xml_attrs(xml, "PackageReference", "Include")
+            names += _xml_attrs(xml, "FrameworkReference", "Include")
             names += _xml_attrs(xml, "Project", "Sdk")
         elif name == "Gemfile":
             names = re.findall(r"^\s*gem\s+['\"]([^'\"]+)['\"]", text, re.MULTILINE)
