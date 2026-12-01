@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from roadslug.detect import is_manifest
-from roadslug.github import GitHubClient, GitHubError, NotFoundError
+from roadslug.github import GitHubClient, GitHubError
 from roadslug.models import RepoFile, RepoSnapshot, RepoSummary
 
 MAX_MANIFESTS_PER_REPO = 8
@@ -48,7 +48,7 @@ def scan_user(
         progress(f"scanning {repo['full_name']}")
         try:
             snap = scan_repo(client, repo, result.notes)
-        except NotFoundError as exc:
+        except GitHubError as exc:
             result.summaries.append(
                 RepoSummary(
                     name=repo["name"], url=repo["html_url"], skipped=f"not readable ({exc})"

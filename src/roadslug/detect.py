@@ -79,11 +79,35 @@ def _pep508(spec: str) -> str | None:
     return m.group(1) if m else None
 
 
-def _line_of(text: str, needle: str) -> int | None:
-    pattern = re.compile(rf"(?<![\w@/.-]){re.escape(needle)}(?![\w-])", re.IGNORECASE)
-    for i, line in enumerate(text.splitlines(), start=1):
-        if pattern.search(line):
-            return i
+def _line_of(text: str, needle: str, manifest: str | None = None) -> int | None:
+    """Line number of `needle`, preferring the line that *declares* it.
+
+    For a known manifest type the declaration form is searched first (a JSON key,
+    a TOML key, a PEP 508 string, `require x`, `Include="x"`, `gem 'x'`), so a
+    mention in `scripts` or `description` does not win. Falls back to the first
+    word match anywhere.
+    """
+    n = re.escape(needle)
+    end = r"(?=[\s\[<>=!~;,@\"']|$)"
+    toml_key = rf"^\s*[\"']?{n}[\"']?\s*="
+    decl: list[str] = {
+        "package.json": [rf"\"{n}\"\s*:"],
+        "pyproject.toml": [rf"[\"']{n}{end}", toml_key],
+        "Cargo.toml": [toml_key],
+        "go.mod": [rf"^\s*(require\s+)?{n}\s"],
+        "Gemfile": [rf"^\s*gem\s+[\"']{n}[\"']"],
+    }.get(manifest or "", [])
+    if manifest and manifest.endswith(".csproj"):
+        decl = [rf"(Include|Sdk)=\"{n}\""]
+    elif manifest and manifest.startswith("requirements"):
+        decl = [rf"^\s*{n}{end}"]
+    patterns = [*decl, rf"(?<![\w@/.-]){n}(?![\w-])"]
+    lines = text.splitlines()
+    for pattern in patterns:
+        rx = re.compile(pattern, re.IGNORECASE)
+        for i, line in enumerate(lines, start=1):
+            if rx.search(line):
+                return i
     return None
 
 
@@ -126,7 +150,7 @@ def parse_manifest(path: str, text: str) -> list[Dependency]:
         if key in seen:
             continue
         seen.add(key)
-        deps.append(Dependency(key, path, _line_of(text, n)))
+        deps.append(Dependency(key, path, _line_of(text, n, name)))
     return deps
 
 

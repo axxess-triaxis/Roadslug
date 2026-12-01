@@ -61,7 +61,12 @@ def fixture_filename(key: str) -> str:
 class HttpTransport:
     """Real network transport backed by httpx."""
 
-    def __init__(self, token: str | None = None, timeout: float = 30.0) -> None:
+    def __init__(
+        self,
+        token: str | None = None,
+        timeout: float = 30.0,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         headers = {
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
@@ -69,10 +74,15 @@ class HttpTransport:
         }
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        self._client = httpx.Client(base_url=API_ROOT, headers=headers, timeout=timeout)
+        self._client = httpx.Client(
+            base_url=API_ROOT, headers=headers, timeout=timeout, transport=transport
+        )
 
     def get(self, path: str, params: Mapping[str, str]) -> Response:
-        r = self._client.get(path, params=dict(params))
+        try:
+            r = self._client.get(path, params=dict(params))
+        except httpx.HTTPError as exc:
+            raise GitHubError(f"network error for {path}: {exc}") from exc
         try:
             body: Any = r.json()
         except ValueError:

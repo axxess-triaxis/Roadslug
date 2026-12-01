@@ -27,6 +27,8 @@ class Requirement(BaseModel):
     def _check(self) -> Self:
         if (self.skill is None) == (self.any_of is None):
             raise ValueError("each requirement needs exactly one of `skill` or `any_of`")
+        if not self.skills or not all(self.skills):
+            raise ValueError("`skill` must be non-empty and `any_of` must list at least one skill")
         unknown = [s for s in self.skills if s not in SKILLS]
         if unknown:
             raise ValueError(f"unknown skill id(s) {unknown}; known: {sorted(SKILLS)}")

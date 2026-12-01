@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Literal
+from urllib.parse import quote
 
 from pydantic import BaseModel, Field
 
@@ -47,11 +48,11 @@ class RepoSnapshot(BaseModel):
     tree_truncated: bool = False
 
     def blob_url(self, path: str, line: int | None = None) -> str:
-        url = f"{self.html_url}/blob/{self.commit}/{path}"
+        url = f"{self.html_url}/blob/{self.commit}/{quote(path)}"
         return f"{url}#L{line}" if line else url
 
     def tree_url(self, path: str) -> str:
-        return f"{self.html_url}/tree/{self.commit}/{path}"
+        return f"{self.html_url}/tree/{self.commit}/{quote(path)}"
 
 
 class RepoSummary(BaseModel):
