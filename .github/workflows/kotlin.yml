@@ -1,0 +1,17 @@
+name: Kotlin Multiplatform
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  desktop-and-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build desktop and web targets
+        working-directory: kmp-client
+        run: bash ./kotlin build --module=desktopApp --module=webApp --platform=jvm --platform=wasmJs
+      - name: Test shared JVM and web code
+        working-directory: kmp-client
+        run: bash ./kotlin test --include-module=shared --platform=jvm --platform=wasmJs

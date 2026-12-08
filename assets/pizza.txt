@@ -1,0 +1,3 @@
+Roadslug Pizzeria makes sourdough pizza with tomatoes, mozzarella, and basil.
+The kitchen buys tomatoes from a local farm and mozzarella from a dairy supplier.
+Customers can order pizza for pickup or delivery, and the kitchen tracks each order.
