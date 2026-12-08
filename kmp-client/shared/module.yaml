@@ -13,11 +13,23 @@ dependencies:
   - $libs.androidx.lifecycle.viewmodel.compose
   - $libs.androidx.lifecycle.runtime.compose
   - io.ktor:ktor-client-core:3.6.2
-  - io.ktor:ktor-client-cio:3.6.2
   - org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0
 
 dependencies@android:
   - $compose.uiTooling
+  - io.ktor:ktor-client-cio:3.6.2
+
+dependencies@jvm:
+  - io.ktor:ktor-client-cio:3.6.2
+
+dependencies@iosArm64:
+  - io.ktor:ktor-client-darwin:3.6.2
+
+dependencies@iosSimulatorArm64:
+  - io.ktor:ktor-client-darwin:3.6.2
+
+dependencies@wasmJs:
+  - io.ktor:ktor-client-js:3.6.2
 
 settings:
   compose:

@@ -21,12 +21,12 @@ set kotlin_cli_version=0.14.1
 @rem Establish chain of trust from here by specifying the exact checksum of the Kotlin Toolchain distribution to be run
 set kotlin_cli_sha256=39fb5f7e0bd5148a02f5519e88d78752fb04e719ddb086258ff57e94d83c0fcb
 
-if not defined KOTLIN_CLI_DOWNLOAD_ROOT set KOTLIN_CLI_DOWNLOAD_ROOT=https://packages.jetbrains.team/maven/p/amper/amper
+if not defined KOTLIN_CLI_DOWNLOAD_ROOT set "KOTLIN_CLI_DOWNLOAD_ROOT=https://packages.jetbrains.team/maven/p/amper/amper"
 
 @rem /!\ Careful: this needs to stay aligned with the other wrapper and with AmperUserCacheRoot
-if not defined KOTLIN_CLI_BOOTSTRAP_CACHE_DIR set KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=%LOCALAPPDATA%\JetBrains\Kotlin\cli
+if not defined KOTLIN_CLI_BOOTSTRAP_CACHE_DIR set "KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=%LOCALAPPDATA%\JetBrains\Kotlin\cli"
 @rem remove trailing \ if present
-if [%KOTLIN_CLI_BOOTSTRAP_CACHE_DIR:~-1%] EQU [\] set KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=%KOTLIN_CLI_BOOTSTRAP_CACHE_DIR:~0,-1%
+if "%KOTLIN_CLI_BOOTSTRAP_CACHE_DIR:~-1%"=="\" set "KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=%KOTLIN_CLI_BOOTSTRAP_CACHE_DIR:~0,-1%"
 
 goto :after_function_declarations
 
@@ -35,16 +35,18 @@ REM ********** Download and extract any zip or .tar.gz archive **********
 :download_and_extract
 setlocal
 
-set moniker=%~1
-set url=%~2
-set target_dir=%~3
-set sha=%~4
-set sha_size=%~5
-set show_banner_on_cache_miss=%~6
+set "moniker=%~1"
+set "url=%~2"
+set "target_dir=%~3"
+set "sha=%~4"
+set "sha_size=%~5"
+set "show_banner_on_cache_miss=%~6"
 
 setlocal enableDelayedExpansion
 
-set flag_file=%target_dir%\.flag
+set "flag_file=%target_dir%\.flag"
+set "KOTLIN_CLI_BOOTSTRAP_TARGET_DIR=%target_dir%"
+set "KOTLIN_CLI_BOOTSTRAP_FLAG_FILE=%flag_file%"
 if exist "%flag_file%" (
     set /p current_flag=<"%flag_file%"
     if "!current_flag!" == "%sha%" exit /b
@@ -89,14 +91,16 @@ $ErrorActionPreference = 'Stop'; ^
  ^
 $temp_file = $null; ^
 $createdNew = $false; ^
-$lock = New-Object System.Threading.Mutex($true, ('Global\kotlin-cli-bootstrap.' + '%target_dir%'.GetHashCode().ToString()), [ref]$createdNew); ^
+$target_dir = $env:KOTLIN_CLI_BOOTSTRAP_TARGET_DIR; ^
+$flag_file = $env:KOTLIN_CLI_BOOTSTRAP_FLAG_FILE; ^
+$lock = New-Object System.Threading.Mutex($true, ('Global\kotlin-cli-bootstrap.' + $target_dir.GetHashCode().ToString()), [ref]$createdNew); ^
 if (-not $createdNew) { ^
     Write-Host 'Another Kotlin CLI instance is bootstrapping. Waiting for our turn...'; ^
     [void]$lock.WaitOne(); ^
 } ^
  ^
 try { ^
-    if ((Get-Content '%flag_file%' -ErrorAction Ignore) -ne '%sha%') { ^
+    if ((Get-Content $flag_file -ErrorAction Ignore) -ne '%sha%') { ^
         if (('%show_banner_on_cache_miss%' -eq 'true') -and [string]::IsNullOrEmpty('%KOTLIN_CLI_NO_WELCOME_BANNER%')) { ^
             Write-Host \"$env:welcome_banner\"; ^
             Write-Host ''; ^
@@ -104,10 +108,10 @@ try { ^
             Write-Host 'Please give us a few seconds now, subsequent runs will be faster.'; ^
             Write-Host ''; ^
         } ^
-        $temp_file = '%KOTLIN_CLI_BOOTSTRAP_CACHE_DIR%\' + [System.IO.Path]::GetRandomFileName(); ^
+        $temp_file = Join-Path $env:KOTLIN_CLI_BOOTSTRAP_CACHE_DIR ([System.IO.Path]::GetRandomFileName()); ^
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; ^
         Write-Host 'Downloading %moniker%...'; ^
-        [void](New-Item '%KOTLIN_CLI_BOOTSTRAP_CACHE_DIR%' -ItemType Directory -Force); ^
+        [void](New-Item $env:KOTLIN_CLI_BOOTSTRAP_CACHE_DIR -ItemType Directory -Force); ^
         if (Get-Command curl.exe -errorAction SilentlyContinue) { ^
             curl.exe -L --silent --show-error --fail --output $temp_file '%url%'; ^
         } else { ^
@@ -121,27 +125,27 @@ try { ^
             exit 1; ^
         } ^
  ^
-        if (Test-Path '%target_dir%') { ^
-            Remove-Item '%target_dir%' -Recurse; ^
+        if (Test-Path $target_dir) { ^
+            Remove-Item $target_dir -Recurse; ^
         } ^
         try { ^
             if ($temp_file -like '*.zip') { ^
                 Add-Type -A 'System.IO.Compression.FileSystem'; ^
-                [IO.Compression.ZipFile]::ExtractToDirectory($temp_file, '%target_dir%'); ^
+                [IO.Compression.ZipFile]::ExtractToDirectory($temp_file, $target_dir); ^
             } else { ^
-                [void](New-Item '%target_dir%' -ItemType Directory -Force); ^
-                tar -xzf $temp_file -C '%target_dir%'; ^
+                [void](New-Item $target_dir -ItemType Directory -Force); ^
+                tar -xzf $temp_file -C $target_dir; ^
                 if ($LASTEXITCODE -ne 0) { ^
                     throw \"tar failed to extract %moniker% (exit code $LASTEXITCODE)\"; ^
                 } ^
             } ^
         } catch { ^
-            Remove-Item '%flag_file%' -Force -ErrorAction Ignore; ^
-            Remove-Item '%target_dir%' -Recurse -Force -ErrorAction Ignore; ^
+            Remove-Item $flag_file -Force -ErrorAction Ignore; ^
+            Remove-Item $target_dir -Recurse -Force -ErrorAction Ignore; ^
             throw; ^
         } ^
  ^
-        Set-Content '%flag_file%' -Value '%sha%'; ^
+        Set-Content $flag_file -Value '%sha%'; ^
         Write-Host 'Download complete.'; ^
         Write-Host ''; ^
     } ^
@@ -155,8 +159,8 @@ finally { ^
 
 rem We reset the PSModulePath in case this batch script was called from PowerShell Core
 rem See https://github.com/PowerShell/PowerShell/issues/18108#issuecomment-2269703022
-set PSModulePath=
-set powershell=%SystemRoot%\system32\WindowsPowerShell\v1.0\powershell.exe
+set "PSModulePath="
+set "powershell=%SystemRoot%\system32\WindowsPowerShell\v1.0\powershell.exe"
 "%powershell%" -NonInteractive -NoProfile -NoLogo -Command %download_and_extract_ps1%
 if errorlevel 1 exit /b 1
 exit /b 0
@@ -165,12 +169,12 @@ exit /b 0
 @rem Search upwards for a kotlin.bat wrapper file and/or project.yaml
 @rem Sets wrapper_script to the found wrapper path, or empty string if not found.
 @rem Returns errorlevel 0 if a valid wrapper (that is not this script itself) was found, 1 otherwise.
-set wrapper_script=
-set this_script=%~f0
-set project_dir=%CD%
+set "wrapper_script="
+set "this_script=%~f0"
+set "project_dir=%CD%"
 
 :find_loop
-set wrapper_candidate=%project_dir%\kotlin.bat
+set "wrapper_candidate=%project_dir%\kotlin.bat"
 if "%this_script%"=="%wrapper_candidate%" (
     @rem Found itself (local wrapper case), no need to update any version or search further.
     exit /b 1
@@ -179,11 +183,11 @@ if "%this_script%"=="%wrapper_candidate%" (
 if exist "%wrapper_candidate%" (
     @rem Found a wrapper — check that a project context exists alongside it
     if exist "%project_dir%\project.yaml" (
-        set wrapper_script=%wrapper_candidate%
+        set "wrapper_script=%wrapper_candidate%"
         exit /b 0
     )
     if exist "%project_dir%\module.yaml" (
-        set wrapper_script=%wrapper_candidate%
+        set "wrapper_script=%wrapper_candidate%"
         exit /b 0
     )
     echo WARNING: Found wrapper script '%wrapper_candidate%', but no project.yaml or module.yaml near it. Skipping. >&2
@@ -199,18 +203,18 @@ if exist "%project_dir%\project.yaml" (
 
 :find_next_parent
 @rem Move to parent directory
-for %%P in ("%project_dir%\..") do set parent_dir=%%~fP
+for %%P in ("%project_dir%\..") do set "parent_dir=%%~fP"
 if "%parent_dir%"=="%project_dir%" (
     @rem Reached the root, stop searching
     exit /b 1
 )
-set project_dir=%parent_dir%
+set "project_dir=%parent_dir%"
 goto :find_loop
 
 :parse_project_context
 @rem Parse kotlin_cli_version and kotlin_cli_sha256 from the found wrapper_script without executing it.
-set parsed_kotlin_cli_version=
-set parsed_kotlin_cli_sha256=
+set "parsed_kotlin_cli_version="
+set "parsed_kotlin_cli_sha256="
 
 for /f "tokens=2 delims==" %%A in ('findstr /r /c:"^set kotlin_cli_version=[A-Za-z0-9._+-]*$" "%wrapper_script%"') do (
     if not defined parsed_kotlin_cli_version set parsed_kotlin_cli_version=%%A
@@ -229,8 +233,8 @@ if not defined parsed_kotlin_cli_sha256 (
 )
 
 @rem Overwrite builtin values and proceed
-set kotlin_cli_version=%parsed_kotlin_cli_version%
-set kotlin_cli_sha256=%parsed_kotlin_cli_sha256%
+set "kotlin_cli_version=%parsed_kotlin_cli_version%"
+set "kotlin_cli_sha256=%parsed_kotlin_cli_sha256%"
 exit /b 0
 
 :fail
@@ -251,8 +255,8 @@ if errorlevel 1 goto fail
 
 REM ********** Provision the Kotlin Toolchain distribution **********
 
-set kotlin_cli_url=%KOTLIN_CLI_DOWNLOAD_ROOT%/org/jetbrains/kotlin/kotlin-cli/%kotlin_cli_version%/kotlin-cli-%kotlin_cli_version%-dist.tgz
-set kotlin_cli_target_dir=%KOTLIN_CLI_BOOTSTRAP_CACHE_DIR%\kotlin-cli-%kotlin_cli_version%
+set "kotlin_cli_url=%KOTLIN_CLI_DOWNLOAD_ROOT%/org/jetbrains/kotlin/kotlin-cli/%kotlin_cli_version%/kotlin-cli-%kotlin_cli_version%-dist.tgz"
+set "kotlin_cli_target_dir=%KOTLIN_CLI_BOOTSTRAP_CACHE_DIR%\kotlin-cli-%kotlin_cli_version%"
 call :download_and_extract "Kotlin Toolchain distribution v%kotlin_cli_version%" "%kotlin_cli_url%" "%kotlin_cli_target_dir%" "%kotlin_cli_sha256%" "256" "true"
 if errorlevel 1 goto fail
 
@@ -260,9 +264,9 @@ REM ********** Launch the Kotlin CLI **********
 
 rem Determine the correct busybox binary based on architecture
 if "%PROCESSOR_ARCHITECTURE%"=="ARM64" (
-    set busybox_exe=%kotlin_cli_target_dir%\bin\busybox64a.exe
+    set "busybox_exe=%kotlin_cli_target_dir%\bin\busybox64a.exe"
 ) else if "%PROCESSOR_ARCHITECTURE%"=="AMD64" (
-    set busybox_exe=%kotlin_cli_target_dir%\bin\busybox64u.exe
+    set "busybox_exe=%kotlin_cli_target_dir%\bin\busybox64u.exe"
 ) else (
     echo Unsupported architecture %PROCESSOR_ARCHITECTURE% >&2
     goto fail
@@ -270,7 +274,7 @@ if "%PROCESSOR_ARCHITECTURE%"=="ARM64" (
 
 rem We use busybox here because it doesn't reinterpret the user-passed command-line arguments (that we pass via %*).
 rem Also this way we can use the unified launcher script (.sh)
-set KOTLIN_CLI_WRAPPER_PATH=%~f0
+set "KOTLIN_CLI_WRAPPER_PATH=%~f0"
 
 rem The '& call' after the app run is to avoid the "Terminate batch job (Y/N)?" prompt
 "%busybox_exe%" sh "%kotlin_cli_target_dir%\bin\launcher.sh" %* & call :exitWithErrorLevel

@@ -53,6 +53,7 @@ Requires Flutter 3.50+.
 
 ```powershell
 cd client
+flutter create --platforms=android,ios,web,windows,macos,linux .
 flutter pub get
 flutter run
 ```

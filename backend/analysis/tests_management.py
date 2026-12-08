@@ -1,5 +1,6 @@
 from io import StringIO
 import os
+from pathlib import Path
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -40,5 +41,5 @@ class BuildGraphCommandTests(SimpleTestCase):
         call_command("build_graph", "assets/pizza.txt", stdout=output)
 
         self.assertEqual(len(client.file_paths), 1)
-        self.assertTrue(client.file_paths[0].endswith("assets\\pizza.txt"))
+        self.assertEqual(Path(client.file_paths[0]).parts[-2:], ("assets", "pizza.txt"))
         self.assertEqual(output.getvalue(), "Successfully built 1 graph(s).\n")

@@ -16,7 +16,17 @@ SKILLS = [
     {"name": "Kubernetes", "terms": ["kubernetes", "k8s"]},
     {"name": "OpenTelemetry", "terms": ["opentelemetry", "open telemetry", "otel"]},
     {"name": "SQL", "terms": ["sql", "database queries"]},
-    {"name": "REST APIs", "terms": ["rest api", "restful api", "http api"]},
+    {
+        "name": "REST APIs",
+        "terms": [
+            "rest api",
+            "rest apis",
+            "restful api",
+            "restful apis",
+            "http api",
+            "http apis",
+        ],
+    },
     {"name": "CI/CD", "terms": ["ci/cd", "continuous integration", "continuous delivery"]},
     {"name": "Git", "terms": ["git", "version control"]},
     {"name": "Testing", "terms": ["testing", "unit tests", "integration tests", "test suite"]},

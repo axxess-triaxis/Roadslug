@@ -5,7 +5,37 @@ from unittest.mock import patch
 from django.test import TestCase
 from django.urls import reverse
 
+from roadslug.settings import postgres_database_config
 from .services import assess_role, fetch_public_profile
+
+
+class DatabaseConfigurationTests(TestCase):
+    def test_postgres_ssl_options_are_passed_to_psycopg(self):
+        config = postgres_database_config(
+            "postgresql://roadslug:password@db.example/app"
+            "?sslmode=verify-full&sslrootcert=%2Frun%2Fsecrets%2Fca.pem"
+        )
+
+        self.assertEqual(
+            config["OPTIONS"],
+            {
+                "sslmode": "verify-full",
+                "sslrootcert": "/run/secrets/ca.pem",
+            },
+        )
+
+    def test_rejects_ambiguous_or_unknown_ssl_options(self):
+        with self.assertRaisesMessage(ValueError, "must be specified once"):
+            postgres_database_config(
+                "postgresql://db.example/app?sslmode=verify-full&sslmode=disable"
+            )
+        with self.assertRaisesMessage(ValueError, "Unsupported PostgreSQL SSL option"):
+            postgres_database_config("postgresql://db.example/app?sslverify=true")
+
+    def test_android_emulator_is_allowed_by_default(self):
+        from django.conf import settings
+
+        self.assertIn("10.0.2.2", settings.ALLOWED_HOSTS)
 
 
 class AnalyzeEndpointTests(TestCase):
@@ -141,6 +171,19 @@ class AssessmentTests(TestCase):
         result = assess_role(profile, "We need an experienced Django developer for our team.")
         self.assertEqual(result["assessments"][0]["status"], "no_public_evidence")
         self.assertEqual(result["profile"]["languages_seen"], ["Django"])
+
+    def test_plural_rest_api_role_requirement_is_assessed(self):
+        profile = {
+            "login": "dev",
+            "profile_url": "https://github.com/dev",
+            "public_repos": 0,
+            "repositories": [],
+        }
+
+        result = assess_role(profile, "Seeking a developer to build REST APIs.")
+
+        self.assertEqual(result["role_skills_assessed"], 1)
+        self.assertEqual(result["assessments"][0]["skill"], "REST APIs")
 
     def test_challenge_catalog_includes_native_and_general_tracks(self):
         response = self.client.get(reverse("challenges"))

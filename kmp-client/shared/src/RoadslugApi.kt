@@ -1,7 +1,6 @@
 package com.roadslug.app
 
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -17,9 +16,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 object RoadslugApi {
-    private val client = HttpClient(CIO) {
-        expectSuccess = false
-    }
+    private val client = createRoadslugHttpClient()
 
     suspend fun analyze(username: String, roleDescription: String): JsonObject {
         val response = client.post("${apiBaseUrl().trimEnd('/')}/api/analyze/") {
