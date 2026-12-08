@@ -21,11 +21,12 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy
 uv run pytest
+uv run roadslug analyze octocat --role roles/backend-engineer.yml --fixtures tests/fixtures/github/octocat --out reports/   # offline CLI smoke test
 ```
 
 ## CI
 
-`ci.yml` runs exactly the five commands above on pull requests.
+`ci.yml` runs all six commands above on pull requests and on pushes to `main`.
 
 ## Rules
 
