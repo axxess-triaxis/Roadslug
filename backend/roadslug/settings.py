@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "analysis",
 ]
 
+# The JSON API is stateless and does not use cookie or session authentication.
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
